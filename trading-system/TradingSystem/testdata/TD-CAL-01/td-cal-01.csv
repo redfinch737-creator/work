@@ -1,0 +1,10 @@
+date_et,kind,open_utc,close_utc,dst,note
+2025-01-09,SPECIAL_CLOSURE,,,0,National Day of Mourning (President Carter) - example row pending review
+2026-03-06,REGULAR,2026-03-06T14:30:00Z,2026-03-06T21:00:00Z,0,example row pending review
+2026-03-08,WEEKEND,,,1,DST starts 02:00 ET - example row pending review
+2026-03-09,REGULAR,2026-03-09T13:30:00Z,2026-03-09T20:00:00Z,1,example row pending review
+2026-10-30,REGULAR,2026-10-30T13:30:00Z,2026-10-30T20:00:00Z,1,example row pending review
+2026-11-01,WEEKEND,,,0,DST ends 02:00 ET - example row pending review
+2026-11-02,REGULAR,2026-11-02T14:30:00Z,2026-11-02T21:00:00Z,0,example row pending review
+2026-11-27,EARLY_CLOSE,2026-11-27T14:30:00Z,2026-11-27T18:00:00Z,0,Day after Thanksgiving - example row pending review
+2026-12-24,EARLY_CLOSE,2026-12-24T14:30:00Z,2026-12-24T18:00:00Z,0,Christmas Eve - example row pending review

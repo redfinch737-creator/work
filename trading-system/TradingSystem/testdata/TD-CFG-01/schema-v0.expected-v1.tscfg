@@ -1,0 +1,9 @@
+# TD-CFG-01 schema-v0 迁移后的期望值（只列出与默认值不同的键；其余取默认值）
+schema_version = 1
+mode = paper
+connection.account_id = DU0000002
+connection.port = 4002
+connection.client_id = 7
+rebalance.weight_deviation_pp = 6
+rebalance.class_pnl_pct = 12
+rebalance.min_trade_floor = 250

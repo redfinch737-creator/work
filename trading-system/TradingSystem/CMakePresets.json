@@ -1,0 +1,92 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "TS_BUILD_TESTS": "ON",
+        "TS_BUILD_INFRA": "OFF",
+        "TS_BUILD_APP": "OFF",
+        "TS_ORDER_ENTRY_ENABLED": "OFF",
+        "TS_WARNINGS_AS_ERRORS": "ON"
+      }
+    },
+    {
+      "name": "linux-gcc-debug",
+      "displayName": "Linux GCC Debug（本环境已验证）",
+      "inherits": "base",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_COMPILER": "g++"
+      },
+      "condition": { "type": "notEquals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "linux-clang-coverage",
+      "displayName": "Linux Clang 覆盖率（llvm-cov 行 + 分支覆盖，TST-01④ / RT-17；本环境已验证）",
+      "inherits": "base",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "TS_ENABLE_COVERAGE": "ON"
+      },
+      "condition": { "type": "notEquals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "windows-msvc",
+      "displayName": "Windows MSVC v145（VS 2026）—— 未在本环境验证",
+      "description": "需要 Visual Studio 2026（MSVC v145）与支持 'Visual Studio 18 2026' 生成器的 CMake（CMake 4.2 起，未在本环境验证）。TradingInfra / TradingApp 在 P1a 起按需打开。",
+      "inherits": "base",
+      "generator": "Visual Studio 18 2026",
+      "architecture": { "value": "x64", "strategy": "set" },
+      "toolset": { "value": "v145", "strategy": "set" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "windows-clangcl-coverage",
+      "displayName": "Windows clang-cl 覆盖率（TST-01④ 分支覆盖 / RT-17）—— 未在本环境验证",
+      "description": "VS 2026 自带的 C++ Clang 工具（clang-cl）+ llvm-cov。供 scripts/coverage.ps1 使用。",
+      "inherits": "base",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "TS_ENABLE_COVERAGE": "ON"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "linux-gcc-debug", "configurePreset": "linux-gcc-debug" },
+    { "name": "linux-clang-coverage", "configurePreset": "linux-clang-coverage" },
+    { "name": "windows-msvc-debug", "configurePreset": "windows-msvc", "configuration": "Debug" },
+    { "name": "windows-msvc-release", "configurePreset": "windows-msvc", "configuration": "Release" },
+    { "name": "windows-clangcl-coverage", "configurePreset": "windows-clangcl-coverage" }
+  ],
+  "testPresets": [
+    {
+      "name": "linux-gcc-unit",
+      "configurePreset": "linux-gcc-debug",
+      "filter": { "include": { "label": "unit" } },
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "linux-gcc-int",
+      "configurePreset": "linux-gcc-debug",
+      "filter": { "include": { "label": "int" } },
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "windows-msvc-unit",
+      "configurePreset": "windows-msvc",
+      "configuration": "Debug",
+      "filter": { "include": { "label": "unit" } },
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}

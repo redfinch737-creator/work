@@ -1,0 +1,5 @@
+# TD-CFG-01 live-port-paper-default：Live 模式但端口是 TWS Paper 默认端口 7497 → CON-04① 不发起连接
+schema_version = 1
+mode = live
+connection.port = 7497
+connection.account_id = U0000001

@@ -1,0 +1,12 @@
+# 最小 Doxygen 配置（DOC-02 开发文档的接口部分）。用法：在工程根目录运行 doxygen docs/Doxyfile
+PROJECT_NAME           = "TradingSystem (spec v1.2.1)"
+INPUT                  = src/core/domain src/core/app tests/fakes tests/support
+RECURSIVE              = YES
+FILE_PATTERNS          = *.h
+OUTPUT_DIRECTORY       = build/doxygen
+GENERATE_LATEX         = NO
+EXTRACT_ALL            = YES
+INPUT_ENCODING         = UTF-8
+OUTPUT_LANGUAGE        = Chinese
+# 追溯标签（§9）：@req 需求 / 验收点；@ex 极端场景；@rule §4 规则
+ALIASES                = "req=@par 需求:^^" "ex=@par 场景:^^" "rule=@par 规则:^^"

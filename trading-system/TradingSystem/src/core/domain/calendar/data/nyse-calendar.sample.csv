@@ -1,0 +1,8 @@
+# nyse-calendar SAMPLE (format illustration only), coverage 2025-01-01..2026-12-31, reviewed-by none
+date,kind,close_et,note
+2025-01-01,HOLIDAY,,New Year's Day
+2025-01-09,SPECIAL_CLOSURE,,National Day of Mourning (President Carter)
+2026-11-26,HOLIDAY,,Thanksgiving Day
+2026-11-27,EARLY_CLOSE,13:00,Day after Thanksgiving
+2026-12-24,EARLY_CLOSE,13:00,Christmas Eve
+2026-12-25,HOLIDAY,,Christmas Day

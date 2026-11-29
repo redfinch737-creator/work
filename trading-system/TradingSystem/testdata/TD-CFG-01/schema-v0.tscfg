@@ -1,0 +1,9 @@
+# TD-CFG-01 schema-v0：合成旧版本（见 README "schema 0"）
+schema_version = 0
+mode = paper
+account = DU0000002
+port = 4002
+client_id = 7
+deviation_threshold_pp = 6
+pnl_threshold_pct = 12
+min_trade_usd = 250

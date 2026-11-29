@@ -1,0 +1,10 @@
+{
+  "id": "TD-IB-01",
+  "title": "正常成交（买 10 股限价单：PreSubmitted → Submitted → execDetails → Filled → 手续费）",
+  "source": "manual",
+  "description": "回调顺序按 IBKR 文档推断，P3a 前用 Paper 录制替换。注意：P0–P2 构建中 OrderEntryGuardBroker 会拦截 placeOrder（CON-08），本序列只能在直接使用 FakeBroker 的测试中回放。",
+  "related": ["TST-08", "OMS-02", "§4.4#1", "§4.4#4", "§4.4#5", "§4.4#10"],
+  "expected_final_state": {
+    "orders": [ { "orderId": 1001, "status": "Filled", "filledQty": "10", "executions": 1, "commission": "1.00" } ]
+  }
+}

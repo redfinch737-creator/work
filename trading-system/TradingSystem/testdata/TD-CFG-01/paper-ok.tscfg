@@ -1,0 +1,7 @@
+# TD-CFG-01 paper-ok：Paper 模式、DU 账户、TWS Paper 默认端口
+schema_version = 1
+mode = paper
+connection.host = 127.0.0.1
+connection.port = 7497
+connection.client_id = 7
+connection.account_id = DU0000001

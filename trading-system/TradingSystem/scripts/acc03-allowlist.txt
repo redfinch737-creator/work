@@ -1,0 +1,7 @@
+# ACC-03.AC2 关键字排除清单：每行 "<正则（匹配 '相对路径:行号:行内容'）>  # 理由"。理由必填。
+# 新增条目须在代码评审中说明；本清单本身由 Agent1 评审（TST-01 排除清单同样要求）。
+ISecretStore  # ACC-04 敏感配置存储接口名（保存账户号 / Flex 令牌 / NAS 凭据，不保存 IBKR 登录密码）
+FakeSecretStore|secrets_  # ISecretStore 的 Fake 实现与其内部容器
+^(src/core/domain/ports/ISecretStore\.h|tests/fakes/FakeMiscPorts\.(h|cpp)):\d+:.*\bsecret\b  # ISecretStore::Put 的参数名 secret（接口签名）
+IsForbiddenSecretKey  # ACC-03 禁止字段检查函数本身
+^src/core/domain/config/(ConfigCodec|TradingConfig)\.h:\d+:\s*///.*ACC-03  # 文档注释：说明 ACC-03 禁止的字段名

@@ -1,0 +1,14 @@
+{
+  "id": "TD-IB-27",
+  "title": "managedAccounts 与配置不符（配置为 Paper DU0000001，券商返回 Live 账户 U0000009）",
+  "source": "manual",
+  "description": "配合 TD-CFG-01/paper-ok.tscfg 使用。AccountVerifiedBroker 收到 managedAccounts 后必须立即断开；断开前除 connect 外发给券商的请求数 = 0（CON-04.AC2）。",
+  "related": ["CON-04②", "CON-04.AC2", "EX-SC-01"],
+  "expected_final_state": {
+    "connected": false,
+    "accountVerified": false,
+    "nonConnectionRequestsBeforeDisconnect": 0,
+    "appEvents": { "AccountModeMismatch": 1 },
+    "notifications": { "AccountModeMismatch": 1 }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "TD-PF-07",
+  "version": 1,
+  "title": "Core 目标为负（EX-PF-06）——骨架样本：输入为示例，expected 只写了规格书明确给出的事实，其余待 Agent4 手算",
+  "source": "manual",
+  "reviewed_by": null,
+  "covers": { "req": ["PF-10.AC2"], "ex": ["EX-PF-06"] },
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "70000",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 40, "B": 30, "C": 30 },
+      "weights": {
+        "A": [ { "member": 900000101, "percent": 100 } ],
+        "B": [ { "member": 900000102, "percent": 40 }, { "member": 900000103, "percent": 60 } ],
+        "C": [ { "member": "CASH", "percent": 100 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900000101, "symbol": "ETF-A*", "class": "A", "core": "0", "swing": "0", "intraday": "0", "intraday_quota": "0",
+        "swing_cash": "0", "intraday_cash": "0", "stop_anchor": null, "swing_entry": null, "broker_avg_cost": null },
+      { "con_id": 900000102, "symbol": "TSLA*", "class": "B", "core": "0", "swing": "30", "intraday": "20", "intraday_quota": "20",
+        "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "300", "swing_entry": "300", "broker_avg_cost": "300" },
+      { "con_id": 900000103, "symbol": "NVDA*", "class": "B", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0",
+        "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "150", "swing_entry": null, "broker_avg_cost": "150" }
+    ],
+    "quotes": {
+      "900000101": { "last": "400", "bid": null, "ask": null, "last_close": "400", "last_valid": "400", "status": "realtime", "stale": false },
+      "900000102": { "last": "300", "bid": null, "ask": null, "last_close": "300", "last_valid": "300", "status": "realtime", "stale": false },
+      "900000103": { "last": "150", "bid": null, "ask": null, "last_close": "150", "last_valid": "150", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "_status": "DRAFT —— 只含规格书 EX-PF-06 明确给出的结论；其余字段（A 类买单、C 类、偏离与原因代码）待 Agent4 手算并由第二人复核",
+    "result": "ok",
+    "plan": {
+      "members": [
+        { "member": 900000102, "class": "B", "member_target": "12000", "non_core_value": "15000",
+          "core_target_raw": "-3000", "core_target_final": "0", "planned_shares": 0 },
+        { "member": 900000103, "class": "B", "member_target": "18000", "core_target_final": "15000" }
+      ],
+      "_assert_no_items_for": [900000102]
+    }
+  }
+}

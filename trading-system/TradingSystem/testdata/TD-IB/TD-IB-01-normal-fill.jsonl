@@ -1,0 +1,8 @@
+{"t_ms": 0, "cb": "connectAck", "f": {}}
+{"t_ms": 0, "cb": "nextValidId", "f": {"orderId": 1001}}
+{"t_ms": 0, "cb": "managedAccounts", "f": {"accounts": "DU0000001"}}
+{"t_ms": 50, "after": "placeOrder#1", "cb": "orderStatus", "f": {"orderId": 1001, "status": "PreSubmitted", "filled": "0", "remaining": "10", "avgFillPrice": "0", "permId": 555000001, "clientId": 7}}
+{"t_ms": 120, "after": "placeOrder#1", "cb": "orderStatus", "f": {"orderId": 1001, "status": "Submitted", "filled": "0", "remaining": "10", "avgFillPrice": "0", "permId": 555000001, "clientId": 7}}
+{"t_ms": 300, "after": "placeOrder#1", "cb": "execDetails", "f": {"execId": "0000e0d5.65f1a2b3.01.01", "orderId": 1001, "permId": 555000001, "clientId": 7, "orderRef": "PPQ-R-1001", "conId": 900000101, "side": "BOT", "shares": "10", "price": "400.00", "time": "2026-03-09T15:00:00Z", "account": "DU0000001"}}
+{"t_ms": 305, "after": "placeOrder#1", "cb": "orderStatus", "f": {"orderId": 1001, "status": "Filled", "filled": "10", "remaining": "0", "avgFillPrice": "400.00", "permId": 555000001, "clientId": 7}}
+{"t_ms": 320, "after": "placeOrder#1", "cb": "commissionReport", "f": {"execId": "0000e0d5.65f1a2b3.01.01", "commission": "1.00"}}

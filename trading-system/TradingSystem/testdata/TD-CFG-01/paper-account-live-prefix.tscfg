@@ -1,0 +1,5 @@
+# TD-CFG-01 paper-account-live-prefix：Paper 模式但账户号不是 DU 开头 → CON-04① 不发起连接
+schema_version = 1
+mode = paper
+connection.port = 7497
+connection.account_id = U0000001

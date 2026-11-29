@@ -132,3 +132,21 @@ TEST(Unit_PF_05, T10_FirstRunSuggestionFromMarketValues) {
   const std::vector<Money> zero = {Usd(0), Usd(0)};
   EXPECT_EQ(SuggestWeightsFromValues(zero).code(), ErrorCode::EmptyPortfolio);
 }
+
+TEST(Unit_PF_05, T11_CashRaiseLargerThanOtherMemberTargetDeductsToZeroOnly) {
+  // 修复轮 A4-07（07 §2.3 M:PF10-19、06 Q-04③"扣到 0 为止，扣不完则 C 类超出目标"）：
+  // C 目标 400，TLT 50 / CASH 50 → 各 200；CASH 200 < 缓冲 500 → 提升 300；TLT 应扣 300 × 0.5 ÷ 0.5 = 300 > 200
+  // → TLT 扣到 0.0000（不得为负），扣不完的 100.0000 写入说明，CASH 500.0000（C 类合计 500 > 目标 400）。
+  Trace({.req = "PF-05,PF-10", .ac = "PF-05.AC3", .type = 'U'});
+  const auto r = AllocateClassTarget(AssetClass::C, Usd(400), {Mw(4, 500'000), MwCash(500'000)}, Usd(500));
+  ASSERT_TRUE(r.ok()) << r.error().message;
+  ASSERT_EQ(r.value().size(), 2u);
+  EXPECT_EQ(r.value()[0].member, ClassMember::Of(Con(4)));
+  EXPECT_EQ(r.value()[0].target, Usd(0)) << "Q-04：扣到 0 为止，成员目标不为负";
+  EXPECT_FALSE(r.value()[0].raisedToCashBuffer);
+  EXPECT_TRUE(r.value()[1].member.IsCash());
+  EXPECT_EQ(r.value()[1].target, Usd(500));
+  EXPECT_TRUE(r.value()[1].raisedToCashBuffer);
+  // 07 A4-07 明确要求：说明中写出扣不完的金额（金额按 ARC-05 规范化格式 4 位小数）
+  EXPECT_NE(r.value()[1].note.find(Usd(100).ToString()), std::string::npos) << r.value()[1].note;
+}

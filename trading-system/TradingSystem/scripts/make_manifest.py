@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "testdata"
-SKIP_NAMES = {"README.md", "MANIFEST.sha256"}
+SKIP_NAMES = {"README.md", "REVIEW.md", "MANIFEST.sha256"}  # REVIEW.md：TD-PF 第二人复核记录，不列入 MANIFEST（07 §3 D-12④）
 
 
 def entries():

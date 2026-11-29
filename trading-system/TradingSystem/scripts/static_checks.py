@@ -7,7 +7,10 @@
                   ARC-01.AC3：TradingApp 源码中不出现定点金额类型的算术运算（启发式，src/app 为空时跳过）
   keywords        ACC-03.AC2：源码中 password / pwd / passwd / secret 只出现在排除清单 scripts/acc03-allowlist.txt 内
   no-sleep        NFR-08.AC1：单元与集成测试、TradingCore 中调用真实睡眠 / 真实时钟的次数 = 0
-  forbidden-calls RSK-09 / RT-15：任何源码不得调用 reqGlobalCancel；不得使用 std::execution 并行策略（NFR-04 禁用并行归约）
+  forbidden-calls RSK-09 / RT-15：任何源码不得调用 reqGlobalCancel；不得使用 std::execution 并行策略（NFR-04 禁用并行归约）；
+                  最小连接程序目录 src/infra/tools/ib_connect_smoke（07 §4.1 第 3 条，CON-08 只读）不得出现任何下单 / 撤单 /
+                  行权类 TWS 调用（placeOrder、cancelOrder、reqGlobalCancel、exerciseOptions、reqAutoOpenOrders 等）
+                  且不得 include TWS 的 Order.h / OrderState.h；该目录不存在也算失败（L6）
   licenses        NFR-07.AC1：输出依赖与许可清单（dependencies.json），检查 Qt 模块名单中无 GPL 模块
   accounts        TST-07：testdata 中的账户号只能是占位值（DU/U 后接 0000 开头的数字）
   stubs           P0 实现完成后：任何源文件不得再包含 domain/common/Stub.h 或使用 TS_NOT_IMPLEMENTED（失败）；
@@ -140,12 +143,29 @@ def check_no_sleep() -> list[str]:
 FORBIDDEN_CALLS = re.compile(r"\breqGlobalCancel\b|\bstd::execution::(par|par_unseq|unseq)\b|#\s*pragma\s+omp")
 
 
+# 最小连接程序（07 §4.1 第 3 条）：只读，不得出现任何会改变券商侧订单 / 持仓的 TWS 调用
+IB_SMOKE_DIR = ROOT / "src/infra/tools/ib_connect_smoke"
+IB_SMOKE_FORBIDDEN = re.compile(
+    r"\b(placeOrder|cancelOrder|reqGlobalCancel|exerciseOptions|reqAutoOpenOrders|reqOpenOrders|reqAllOpenOrders|"
+    r"reqCompletedOrders|reqExecutions|reqMktData|reqHistoricalData|reqIds)\b"
+    r'|#\s*include\s*[<"]\s*(Order|OrderState|OrderCancel)\.h\s*[>"]'
+)
+
+
 def check_forbidden_calls() -> list[str]:
     errors = []
     for p in iter_sources(ROOT / "src", ROOT / "tests"):
         for n, line in enumerate(strip_comments(p.read_text(encoding="utf-8")).splitlines(), 1):
             if FORBIDDEN_CALLS.search(line):
                 errors.append(f"{rel(p)}:{n}: 禁止的调用（RSK-09 reqGlobalCancel / NFR-04 并行归约）：{line.strip()}")
+    smoke_files = list(iter_sources(IB_SMOKE_DIR))
+    if not smoke_files:
+        errors.append(f"{rel(IB_SMOKE_DIR)} 不存在或没有源码（07 §4.1：最小连接程序须交付，并纳入本检查）")
+    for p in smoke_files:
+        for n, line in enumerate(strip_comments(p.read_text(encoding="utf-8")).splitlines(), 1):
+            if IB_SMOKE_FORBIDDEN.search(line):
+                errors.append(f"{rel(p)}:{n}: 最小连接程序只读（07 §4.1 第 3 条、CON-08），不得出现：{line.strip()}")
+    print(f"[forbidden-calls] 最小连接程序目录 {rel(IB_SMOKE_DIR)}：扫描 {len(smoke_files)} 个文件（只读检查）")
     return errors
 
 

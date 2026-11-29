@@ -4,7 +4,7 @@
 
 #include "domain/common/NumericError.h"
 
-// ARC-05：GCC / Clang 用 __int128；没有 __int128 的编译器（MSVC）用 Int128Portable.h 的符号 + 绝对值实现。
+// ARC-05（v1.2.4）：GCC / Clang 用 __int128；没有 __int128 的编译器（MSVC）用 Int128Portable.h 的纯 C++ 可移植实现（与 __int128 逐值一致）。
 // 定义 TS_INT128_FORCE_PORTABLE 可在 GCC / Clang 上强制改用可移植实现（用于在 Linux 上验证 MSVC 分支）。
 #if defined(__SIZEOF_INT128__) && !defined(TS_INT128_FORCE_PORTABLE)
 #define TS_INT128_NATIVE 1

@@ -89,8 +89,32 @@ TEST(Unit_PF_20, T03_CooldownIncreaseThresholdIsInclusiveAndUsesAbsoluteValue) {
   const auto t = Utc(2026, 3, 9, 15, 5);
   EXPECT_EQ(D(*f.s, Hit(72'000), t), SuppressionDecision::Emit) << "正好 +2 个百分点（≥ 含等于）";
   EXPECT_EQ(D(*f.s, Hit(71'900), t), SuppressionDecision::SuppressedCooldown);
-  // 方向反转：+5.2 → −7.2，magnitude 为绝对值 7.2 → 新事件
-  EXPECT_EQ(D(*f.s, Hit(72'000), t + Minutes(1)), SuppressionDecision::Emit);
+  // 方向反转（修复轮 A4-12 / D-10①：输入不再与上一行相同）：+5.2 → 带符号 −7.2 个百分点。
+  // 用权重偏离触发器从组合比例算出命中：A 类 Actual 0.328000、有效目标 0.400000 → Actual − 目标 = −0.072000，
+  // magnitude = |−0.072000| = 0.072000（raw 72,000）≥ 5.2 + 2 → Emit
+  WeightDeviationTrigger wd("wd", Pp(5));
+  TriggerContext c;
+  c.now = t + Minutes(1);
+  c.actual[AssetClass::A] = RatioRaw(328'000);
+  c.actual[AssetClass::B] = RatioRaw(336'000);
+  c.actual[AssetClass::C] = RatioRaw(336'000);
+  c.effectiveTarget[AssetClass::A] = RatioRaw(400'000);
+  c.effectiveTarget[AssetClass::B] = RatioRaw(300'000);
+  c.effectiveTarget[AssetClass::C] = RatioRaw(300'000);
+  c.classValue[AssetClass::A] = Usd(32'800);
+  c.classValue[AssetClass::B] = Usd(33'600);
+  c.classValue[AssetClass::C] = Usd(33'600);
+  c.classEvaluable[AssetClass::A] = true;  // 只评估 A（B、C 偏离 3.6pp 本来也不命中）
+  const auto hits = wd.Evaluate(c);
+  ASSERT_TRUE(hits.ok()) << hits.error().message;
+  ASSERT_EQ(hits.value().size(), 1u);
+  const TriggerHit& reversed = hits.value()[0];
+  ASSERT_TRUE(reversed.assetClass.has_value());
+  EXPECT_EQ(*reversed.assetClass, AssetClass::A);
+  EXPECT_EQ(reversed.triggerId, "wd");
+  EXPECT_EQ(reversed.magnitude, RatioRaw(72'000)) << "magnitude 为偏离的绝对值";
+  EXPECT_LT(c.actual[AssetClass::A], c.effectiveTarget[AssetClass::A]) << "样本设计：偏离方向与上次 +5.2 相反";
+  EXPECT_EQ(D(*f.s, reversed, t + Minutes(1)), SuppressionDecision::Emit);
 }
 
 TEST(Unit_PF_20, T04_CooldownEndsAtNextTradingDayOpen) {
@@ -258,4 +282,47 @@ TEST(Unit_PF_20, T14_EmptyPlanEntersCooldownPerQ16b) {
   EXPECT_EQ(D(*f.s, Hit(60'000, AssetClass::A), t + Minutes(1)), SuppressionDecision::SuppressedCooldown);
   EXPECT_EQ(D(*f.s, Hit(80'000, AssetClass::A), t + Minutes(2)), SuppressionDecision::Emit);   // 再扩大 ≥ 2
   EXPECT_FALSE(f.s->InCooldown(Key(AssetClass::A), Utc(2026, 3, 11, 13, 30)));                 // 次日开盘解除
+}
+
+// ================================================================ P0 修复轮（07 §2.3 / §7 A4-09..A4-11）
+TEST(Unit_PF_20, T26_DecideAtExactNextOpenEmitsOneSecondEarlierStillCoolsDown) {
+  // A4-09（M:PF20-03、06 Q-14③"时刻 ≥ 开盘即不在冷却中"）：2026-03-09 10:00 ET 生成、10:05 否决；
+  // Decide 在 2026-03-10 09:30:00 ET（13:30:00 UTC）、同一 magnitude → Emit；09:29:59 ET → SuppressedCooldown
+  Trace({.req = "PF-20", .ac = "PF-20.AC2", .dataset = "TD-CAL-01", .rule = "§4.3#2", .type = 'U'});
+  SuppressorFixture f;
+  TS_NEED_CAL(f);
+  ASSERT_TRUE(f.s->OnEventRaised(Key(), 1, RatioRaw(52'000), Utc(2026, 3, 9, 14, 0)).ok());
+  ASSERT_TRUE(f.s->OnEventClosed(1, EventOutcome::Rejected, Utc(2026, 3, 9, 14, 5)).ok());
+  EXPECT_EQ(D(*f.s, Hit(52'000), Utc(2026, 3, 10, 13, 29, 59)), SuppressionDecision::SuppressedCooldown);
+  EXPECT_EQ(D(*f.s, Hit(52'000), Utc(2026, 3, 10, 13, 30, 0)), SuppressionDecision::Emit);
+}
+
+TEST(Unit_PF_20, T27_NewEventClearsOldCooldownEvenIfApproved) {
+  // A4-10（M:PF20-10、06 Q-14②）：e1 5.2pp 生成 → 否决（冷却，基准 5.2）→ 7.3pp 命中 → Emit → OnEventRaised(e2, 7.3pp)
+  // → e2 同意（不产生新冷却）→ 之后 5.5pp 命中：旧冷却已在 e2 生成时清除 → Emit
+  // （若旧冷却残留：5.5 < 5.2 + 2 → 会被错误抑制到次日开盘）
+  Trace({.req = "PF-20", .ac = "PF-20.AC2", .ex = "EX-PF-05", .dataset = "TD-CAL-01", .rule = "§4.3#2", .type = 'U'});
+  SuppressorFixture f;
+  TS_NEED_CAL(f);
+  ASSERT_EQ(D(*f.s, Hit(52'000), Utc(2026, 3, 9, 14, 0)), SuppressionDecision::Emit);       // 10:00 EDT
+  ASSERT_TRUE(f.s->OnEventRaised(Key(), 1, RatioRaw(52'000), Utc(2026, 3, 9, 14, 0)).ok());
+  ASSERT_TRUE(f.s->OnEventClosed(1, EventOutcome::Rejected, Utc(2026, 3, 9, 14, 5)).ok());
+  ASSERT_EQ(D(*f.s, Hit(55'000), Utc(2026, 3, 9, 14, 30)), SuppressionDecision::SuppressedCooldown) << "前提：5.5 在 e1 冷却中被抑制";
+  ASSERT_EQ(D(*f.s, Hit(73'000), Utc(2026, 3, 9, 15, 5)), SuppressionDecision::Emit);       // 7.3 ≥ 5.2 + 2
+  ASSERT_TRUE(f.s->OnEventRaised(Key(), 2, RatioRaw(73'000), Utc(2026, 3, 9, 15, 5)).ok());
+  ASSERT_TRUE(f.s->OnEventClosed(2, EventOutcome::Approved, Utc(2026, 3, 9, 15, 10)).ok());
+  EXPECT_FALSE(f.s->InCooldown(Key(), Utc(2026, 3, 9, 16, 0)));
+  EXPECT_EQ(D(*f.s, Hit(55'000), Utc(2026, 3, 9, 16, 0)), SuppressionDecision::Emit) << "5.5 < 5.2 + 2 且 < 7.3 + 2，但已无冷却";
+}
+
+TEST(Unit_PF_20, T28_CooldownEndUsesTradingDayKeyAt0400Eastern) {
+  // A4-11（M:PF20-14、06 Q-14③、ARC-03）：事件在 2026-03-11 01:00 EDT（05:00 UTC）被否决 → 所属交易日 2026-03-10（04:00 为界）
+  // → 冷却在下一交易日 2026-03-11 09:30 EDT（13:30 UTC）开盘解除（按日历日 3/11 算会延到 3/12 开盘）
+  Trace({.req = "PF-20,ARC-03", .ac = "PF-20.AC2", .dataset = "TD-CAL-01", .rule = "§4.3#2,§4.5 h", .type = 'U'});
+  SuppressorFixture f;
+  TS_NEED_CAL(f);
+  ASSERT_TRUE(f.s->OnEventRaised(Key(), 1, RatioRaw(52'000), Utc(2026, 3, 10, 19, 0)).ok());
+  ASSERT_TRUE(f.s->OnEventClosed(1, EventOutcome::Rejected, Utc(2026, 3, 11, 5, 0)).ok());
+  EXPECT_EQ(D(*f.s, Hit(52'000), Utc(2026, 3, 11, 13, 29, 59)), SuppressionDecision::SuppressedCooldown);
+  EXPECT_EQ(D(*f.s, Hit(52'000), Utc(2026, 3, 11, 13, 30, 0)), SuppressionDecision::Emit);
 }

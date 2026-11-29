@@ -52,3 +52,8 @@ dc827a6959ced4c489acc4b1ae1e1ab0af5d31da027c4a8b85e161f499b8121e  TD-PF/td-pf-13
 5eb9ae84539fbb8de370fcb1250f3bc6aa1df4e698f6339397d199c8d2ae79ae  TD-PF/td-pf-14-net-liq-deviation.json
 ef9112025e017fa7de9d71f71cc7afde7a745954a0d491b927e8fcfbab78cd30  TD-PF/td-pf-15-cash-insufficient.json
 e684b6672c17ceb5f7b2f817a7e78cf6444bc5e17544dbc362d8f6b794ca671e  TD-PF/td-pf-16-cash-buffer-raise.json
+b632f989f0ab6199948a81a8323a570c926715957c532f90ec8659192db72f30  TD-PF/td-pf-17-multi-round-negative-deduction.json
+d33b24487ce0ca62917d7608a5ecf09a7cd8156460fc04cc8cf16d47f9b9959d  TD-PF/td-pf-18-fee-causes-cash-gap.json
+fcf2612b2e1c4e6977fa39dbf045843389684940d0337ba04f6a4dff9af943c1  TD-PF/td-pf-19-cash-gap-exactly-zero.json
+51aae896bdbed46f288d7a80c58b6e1fe1efb8773e7219ad18af2323d38db8d7  TD-PF/td-pf-20-deviation-exactly-1pp.json
+290b6a295f5cfc19933a3191d25aef5646326a361f791282787eaf64aeb198f8  TD-PF/td-pf-21-all-classes-down.json

@@ -26,6 +26,17 @@
       "condition": { "type": "notEquals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {
+      "name": "linux-gcc-release",
+      "displayName": "Linux GCC Release（D-09：-Werror 下的优化构建；GCC ≥ 12 局部关闭 -Warray-bounds 误报，见 cmake/CompilerOptions.cmake）",
+      "inherits": "base",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "g++"
+      },
+      "condition": { "type": "notEquals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
       "name": "linux-clang-coverage",
       "displayName": "Linux Clang 覆盖率（llvm-cov 行 + 分支覆盖，TST-01④ / RT-17；本环境已验证）",
       "inherits": "base",
@@ -63,6 +74,7 @@
   ],
   "buildPresets": [
     { "name": "linux-gcc-debug", "configurePreset": "linux-gcc-debug" },
+    { "name": "linux-gcc-release", "configurePreset": "linux-gcc-release" },
     { "name": "linux-clang-coverage", "configurePreset": "linux-clang-coverage" },
     { "name": "windows-msvc-debug", "configurePreset": "windows-msvc", "configuration": "Debug" },
     { "name": "windows-msvc-release", "configurePreset": "windows-msvc", "configuration": "Release" },
@@ -79,6 +91,12 @@
       "name": "linux-gcc-int",
       "configurePreset": "linux-gcc-debug",
       "filter": { "include": { "label": "int" } },
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "linux-gcc-release-unit",
+      "configurePreset": "linux-gcc-release",
+      "filter": { "include": { "label": "unit" } },
       "output": { "outputOnFailure": true }
     },
     {

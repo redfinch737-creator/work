@@ -11,7 +11,7 @@
 
 TEST(Unit_TST_02, T01_GoogleTestHarnessRunsAndLinksTradingCore) {
   ts::testing::Trace({.req = "TST-02", .type = 'U'});
-  EXPECT_EQ(ts::SpecVersion(), "1.2.3");  // 06 C-07
+  EXPECT_EQ(ts::SpecVersion(), "1.2.4");  // 06 C-07；规格书 v1.2.4（07 §5，与 Agent3 A3-02 同时合并）
 
   const ts::Result<int> ok = 42;
   ASSERT_TRUE(ok.ok());

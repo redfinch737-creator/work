@@ -12,7 +12,10 @@
   - summary.md：每条需求的验收点数、已有测试数、通过数、状态；EX 场景同表；
     以及"没有测试的验收点"和"没有需求编号的测试"两个清单（§9 第 5 条：阶段退出时二者都必须为空，工具类测试除外）
 
-退出码：0 = 所选阶段无缺口；1 = 有缺口或有失败测试；2 = 参数 / 输入错误。
+退出码：0 = 所选阶段无缺口；1 = 有缺口或有失败测试；2 = 参数 / 输入错误；
+        3 = 只在 --strict 下：无缺口、无失败，但存在跳过 / 待执行 / 待评审项，或所选阶段有状态为「未完成」的需求 / EX 场景。
+--strict（07 D-13）：**阶段退出判定一律用 --strict**（或以 summary.md 为准）；平时流水线不加，行为与以前相同
+（跳过 / 待执行只列出、不影响退出码）。summary.md 在 --strict 下另列"未完成的需求 / 场景"一节。
 
 按验收点推迟的阶段写法（06 Q-29）：阶段列形如"P0（③ 在 P3a）""P0（④ 在 P1a）""P0（② 在 P2）"时，
 被点名的验收点属于括号内的阶段，其余验收点属于括号前的阶段；--phase P0 时推迟的验收点不计入 P0 验收点数，也不算 P0 缺口
@@ -193,6 +196,8 @@ def main() -> int:
     ap.add_argument("--build-id", default=dt.date.today().isoformat())
     ap.add_argument("--results", action="append", type=Path, default=[],
                     help="脚本 / 人工结果文件（.md 表格或 .tsv），可多次给出，如 docs/manual-results.md")
+    ap.add_argument("--strict", action="store_true",
+                    help="阶段退出判定：存在跳过 / 待执行 / 待评审项或「未完成」的需求时退出码 3（缺口 / 失败仍为 1）")
     args = ap.parse_args()
 
     if not args.spec.exists():
@@ -241,7 +246,7 @@ def main() -> int:
         for r in rows:
             f.write("| " + " | ".join(r) + " |\n")
 
-    gaps, failures = [], []
+    gaps, failures, incomplete = [], [], []
     with (args.out / "summary.md").open("w", encoding="utf-8") as f:
         f.write(f"# 追溯汇总（规格书 v{version}，阶段 {args.phase or '全部'}，{args.build_id}）\n\n")
         f.write("| 需求 / 场景 | 阶段 | 验收点数 | 已覆盖验收点 | 测试数 | 通过数 | 状态 | 推迟的验收点 |\n|---|---|---|---|---|---|---|---|\n")
@@ -262,6 +267,8 @@ def main() -> int:
             n_pass = sum(1 for t in r.tests if t.result == "PASS")
             ok = n_cov >= n_ac and r.tests and all(t.result == "PASS" for t in r.tests)
             status = "完成" if ok else "未完成"
+            if not ok:
+                incomplete.append(rid)
             deferred = "、".join(f"AC{i} → {ph}" for i, ph in sorted(r.deferred.items()))
             f.write(f"| {rid} | {r.phase} | {n_ac} | {n_cov} | {len(r.tests)} | {n_pass} | {status} | {deferred} |\n")
             if n_cov < n_ac:
@@ -275,11 +282,20 @@ def main() -> int:
         f.write("\n## 跳过 / 待执行 / 待评审（不算通过，相关需求状态为「未完成」）\n\n" +
                 ("\n".join(f"- [{t.layer}] {t.props.get('ac') or t.props.get('req') or '（无需求）'}：{t.name}" + (f"（{t.extra}）" if t.extra else "")
                            for t in pending) or "（无）") + "\n")
+        if args.strict:
+            f.write("\n## 未完成的需求 / 场景（--strict：阶段退出判定）\n\n" +
+                    ("\n".join(f"- {rid}" for rid in incomplete) or "（无）") + "\n")
 
     print(f"追溯表：{args.out / 'trace.csv'}；汇总：{args.out / 'summary.md'}")
     n_pending = sum(1 for t in tests if t.result == "SKIP")
-    print(f"缺口 {len(gaps)} 项，未标需求的测试 {len(untraced)} 个，失败 {len(failures)} 个，跳过 / 待执行 {n_pending} 项")
-    return 1 if (gaps or untraced or failures) else 0
+    print(f"缺口 {len(gaps)} 项，未标需求的测试 {len(untraced)} 个，失败 {len(failures)} 个，跳过 / 待执行 {n_pending} 项，"
+          f"未完成的需求 / 场景 {len(incomplete)} 条")
+    if gaps or untraced or failures:
+        return 1
+    if args.strict and (n_pending or incomplete):
+        print(f"--strict：存在跳过 / 待执行 / 待评审 {n_pending} 项、未完成 {len(incomplete)} 条（{'、'.join(incomplete)}）→ 退出码 3（阶段不能退出）")
+        return 3
+    return 0
 
 
 if __name__ == "__main__":

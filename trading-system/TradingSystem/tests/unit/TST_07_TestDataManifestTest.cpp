@@ -48,7 +48,8 @@ std::set<std::string> DataFiles() {
     const std::string name = rel.filename().string();
     bool real = false;
     for (const auto& part : rel) real = real || part == "real";
-    if (name == "README.md" || name == "MANIFEST.sha256" || real) continue;
+    // REVIEW.md（复核记录）与 README 一样是说明文件、不列入清单（07 §3 D-12④：复核记录另建 REVIEW.md，样本文件不原地修改）
+    if (name == "README.md" || name == "REVIEW.md" || name == "MANIFEST.sha256" || real) continue;
     files.insert(rel.generic_string());
   }
   return files;

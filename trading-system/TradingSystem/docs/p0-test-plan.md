@@ -834,7 +834,7 @@ FakeBroker 的默认握手与 `t_ms = 0` 的脚本步在下一次 `AdvanceBy(0)`
 |---|---|---|
 | TD-CAL-01 v2 | `td-cal-01.v2.csv`（2020–2027 逐日 2,922 行）+ `nyse-exceptions-2020-2027.v1.csv`（测试输入，93 个例外日）+ 生成脚本（规则推算与 NYSE 公告两源核对） | 待第二人复核 |
 | TD-BAR-01 v2 | 3 标的 × 5 交易日 × 390 根（5,850 行），含跳空 / 恰好触及限价 / 穿过 1 个价位 / 均线交叉 / < 1 美元标的；5 分钟与日线期望合成；生成脚本 | — |
-| TD-PF | 16 个样本（见 `testdata/TD-PF/README.md`），每个含 `calculation` 手算摘要，`reviewed_by = "Agent4"` | **待第二人复核**（§6.3） |
+| TD-PF | 16 个样本（见 `testdata/TD-PF/README.md`），每个含 `calculation` 手算摘要，`reviewed_by = "Agent4"`；修复轮新增 TD-PF-17..21（§10） | 01..16：Agent5 已复核一致；17..21：待第二人复核（记录见 `testdata/TD-PF/REVIEW.md`） |
 | TD-CFG-01 | 新增 15 个配置样本 + ACC-03 关键字 / 样本键表 | — |
 | TD-IB | 新增 TD-IB-28（nextValidId 小于本地最大值 + 重连） | — |
 
@@ -849,3 +849,48 @@ build/linux-gcc-debug/tests/TradingTests --gtest_output=xml:build/linux-gcc-debu
 python3 scripts/trace.py build/linux-gcc-debug/test-results/all.xml --spec ../03-requirements-spec-v1.2.md --phase P0 --out build/trace
 python3 scripts/make_manifest.py            # 修改 testdata 后重新生成清单（--check 只校验）
 ```
+
+## 10. P0 修复轮新增 / 修改的测试（Agent4，2026-11-29，依据 07-p0-fix-round-decisions §2.3 / §7）
+
+本轮只改 `tests/`、`testdata/` 与本文件；没有接口变更。新增 22 个测试、修改 4 个；新增样本 TD-PF-17..21（`reviewed_by = "Agent4"`，待 Agent5 第二人复核，见 `testdata/TD-PF/REVIEW.md`）。
+
+### 10.1 任务 → 测试 → 杀死的变异
+
+| 任务 | 测试 | 要点（预期值来源） | 杀死的变异 |
+|---|---|---|---|
+| A4-01 | `Unit_PF_10.T32_TdPf17MultiRoundNegativeDeductionRoundsOnce` | TD-PF-17 全字段 + Z / W final 8,250.0000、各 100 股（07 §1.4 算例 A） | M:PF10-10（新实现下的 3 种定义，见 10.2） |
+| A4-02 | `Unit_PF_10.T33_TwoNegativesInOneRoundOnlySurvivorAbsorbs` | 07 §1.4 算例 B：Z final 2,000.0000，X / Y 为 0 | M:PF10-10c |
+| A4-03 | `Unit_PF_10.T34_TdPf18FeeTurnsZeroGapIntoCashInsufficient` | TD-PF-18：缺口 1 → CASH_INSUFFICIENT；CASH 计划后 499 | M:PF10-09 |
+| A4-04 | `Unit_PF_10.T35_TdPf19CashGapExactlyZeroIsNotInsufficient` | TD-PF-19：缺口 0 → 不标；CASH 计划后 500 | M:PF10-07 |
+| A4-05 | `Unit_PF_10.T36_TdPf20DeviationExactly1ppBorrowsOtherClassReasons`；`Unit_PF_10.T18`（加入 TD-PF-20） | C 偏离 1.000000pp、成员无原因 → {INTEGER_SHARES} | M:PF10-12 |
+| A4-06 | `Unit_PF_10.T38_FrozenSymbolWithPositiveWeightIsNeverBought` | 冻结标的权重 0.5、低于目标 → 无买单、FROZEN_SYMBOL；同类未冻结标的照常买 200 股 | M:PF10-14 |
+| A4-07 | `Unit_PF_05.T11_CashRaiseLargerThanOtherMemberTargetDeductsToZeroOnly` | TLT 0.0000、CASH 500.0000、说明含 100.0000 | M:PF10-19 |
+| A4-08 | `Unit_PF_10.T37_TdPf21AllClassesDownPlanEmpty` | TD-PF-21：同跌 10%、空计划 | —（D-11 数据集补全） |
+| A4-09 | `Unit_PF_20.T26_DecideAtExactNextOpenEmitsOneSecondEarlierStillCoolsDown` | 3/10 13:30:00 UTC → Emit；13:29:59 → SuppressedCooldown | M:PF20-03 |
+| A4-10 | `Unit_PF_20.T27_NewEventClearsOldCooldownEvenIfApproved` | 否决 → 7.3 新事件 → 同意 → 5.5 → Emit | M:PF20-10 |
+| A4-11 | `Unit_PF_20.T28_CooldownEndUsesTradingDayKeyAt0400Eastern` | 3/11 01:00 ET 否决 → 3/11 13:30 UTC 解除 | M:PF20-14 |
+| A4-12 | `Unit_PF_20.T03`（改"方向反转"一行） | 触发器从 Actual 0.328 / 目标 0.400 算出命中 magnitude 72,000 → Emit | —（D-10①） |
+| A4-13 | `Unit_PF_08.T15_AnchorWeightsCorePlusSwingShares` | 07 §2.4：233.3333 / 221.67、208.3333、233.2226 / 221.57 | M:PF08-01 |
+| A4-14 | `Unit_PF_07.T11_MarketClosedMakesEveryClassNonEvaluableIncludingCashOnlyClass` | 休市三类 false（C 只含 CASH）；开市对照组三类 true | M:PF07-06 |
+| A4-15 | `Unit_OMS_02.T38_Row11_CancelRequestedOutsidePreSubmittedOrSubmittedIsIllegal` | PendingSubmit / ApiPending + 撤单 → legal = false、row 0、状态不变 | M:OMS-15 |
+| A4-16 | `Unit_OMS_02.T39_Row18_OrderStatusInactiveMarksPlanItemFailed` | 6 个起始状态 × 买 / 卖：MarkPlanItemFailed + Alert；仅卖单 RestoreProtectiveQty | M:OMS-18 |
+| A4-17 | `Unit_OMS_02.T40_PendingCancelCancelledAtCloseIsRow13NotRow22` | PendingCancel / PreCancelled + Cancelled + atSessionClose → 第 13 行、RestoreProtectiveQty | M:OMS-01 |
+| A4-18 | `Unit_CON_04.T11_ManagedAccountsListedButPrefixMismatchingModeIsRejected` | Live + DU 已列出 → 拒绝；Paper + U 已列出 → 拒绝 | M:CON-04 |
+| A4-19 | `Unit_CON_04.T12_PreConnectReplaySkipsAccountAndPortChecks` | Replay、账户空、7496 → OK | M:CON-08 |
+| A4-20 | `Unit_CON_04.T13_PaperPrefixIsExactlyDuNotJustD` | Paper + D… → 拒绝；Live + D… → 通过 | M:CON-09 |
+| A4-21 | `Unit_ARC_05.T97` / `T98` / `T99`（复核结论写在 `ARC_05_SupplementTest.cpp` 注释） | 两积相加后取整的可移植路径；公共接口 vs 独立 __int128 模型（含商溢出抛异常、除数 0）；不依赖 __int128 的 219 行预期表（MSVC 上也运行） | —（#10 需复核） |
+| A4-22 | `Unit_TST_02.T01`（改） | `SpecVersion() == "1.2.4"` | — |
+| A4-23 | `Unit_TST_07.T02`（改：清单不含 REVIEW.md）；`testdata/TD-PF/REVIEW.md`、README、MANIFEST | 复核记录方式（D-12④） | — |
+
+账户号按 TST-07 占位约定书写（DU0000001 / U0000001 / D0000001），与 07 原文的数字部分不同、规则相同。
+
+### 10.2 变异验证（Agent4 在 /tmp 副本中实测；正式复验由 Agent5 做，07 §4.2 L4）
+
+方法同验收报告 §5.2：`/tmp/a4-mut`（工作目录副本，含 Agent3 已落地的 A3-01 / A3-02）→ 逐个应用 `scripts/verification/mutants.py` 的原文变异 → 增量构建（gcc Debug，关 `-Werror`）→ 跑全部测试 → 还原。
+17 个存活变异全部被杀死；M:PF10-10 的原文在新实现中不存在，按 07 §2.3"Z_k 成员仍留在 A_k 中"给出 3 个定义：
+a. 后几轮变负的成员不退出承担集合（S = A₀）；b. 后几轮被取 0 的成员仍计入 W_k；c. 全部被取 0 的成员（含 Z₀）仍计入 W_k——三者都被杀死（a、b 由 T32，c 由 T07 / T17 / T32 / T33）。
+
+### 10.3 样本与 07 数字的差异（待 Agent1 确认）
+
+TD-PF-18 / 19：07 A4-03 的"NVDA 100 股 @500、NAV 100,495"按 §4.6 现金缓冲 = max(500, 0.5% × 100,495) = 502.4750，使"缺口恰好 0"不成立；
+样本把 NVDA 价格改为 495.05（NAV = 100,000、缓冲 500），07 的其余关键数字全部保持（详见两个样本的 `calculation` 第 2 条）。

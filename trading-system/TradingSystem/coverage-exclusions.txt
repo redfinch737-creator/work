@@ -3,6 +3,6 @@
 #   llvm-cov 没有源码内排除标记（RT-17，见 docs/p0-worklist.md §6），行级标记由 scripts/coverage_gate.py
 #   从 llvm-cov export 的未覆盖行中扣除并统计总数（06 Q-30：标记 ≤ 30 处、理由非空；多余标记只提示）。
 #
-# 文件级排除（P0 实现阶段，2026-11-29，Agent3；待 Agent1 评审）：
-src/core/domain/throttle/GlobalRateLimiter\.cpp  # OMS-05 推迟到 P3a（ARC-07⑤ 在 P0 只要求接口），P0 只有空骨架、无测试；P3a 实现时删除本行
-src/core/domain/marketdata/MarketDataLineAllocator\.cpp  # DAT-12 推迟到 P1b（06 Q-25），P0 只有空骨架、无测试；P1b 实现时删除本行
+# 文件级排除（P0 实现阶段，2026-11-29，Agent3 提出；已批准（Agent1，2026-11-29，07 §1.11），登记于 docs/manual-results.md）：
+src/core/domain/throttle/GlobalRateLimiter\.cpp  # 已批准（Agent1，2026-11-29，07 §1.11）。OMS-05 推迟到 P3a（ARC-07⑤ 在 P0 只要求接口），P0 只有空骨架、无测试。失效条件：OMS-05 在 P3a 实现时删除本行；P3a 前任何代码不得调用 Submit（CON-08）
+src/core/domain/marketdata/MarketDataLineAllocator\.cpp  # 已批准（Agent1，2026-11-29，07 §1.11）。DAT-12 推迟到 P1b（06 Q-25），P0 只有空骨架、无测试。失效条件：DAT-12 在 P1b 实现时删除本行

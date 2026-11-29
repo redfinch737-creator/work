@@ -9,7 +9,7 @@
 
 namespace ts {
 
-std::string_view SpecVersion() noexcept { return "1.2.3"; }
+std::string_view SpecVersion() noexcept { return "1.2.4"; }
 std::string_view ProjectVersion() noexcept { return TS_PROJECT_VERSION; }
 bool OrderEntryCompiledIn() noexcept { return TS_ORDER_ENTRY_ENABLED != 0; }
 

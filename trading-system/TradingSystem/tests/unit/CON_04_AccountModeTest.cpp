@@ -157,3 +157,34 @@ TEST(Unit_CON_04, T10_ReplaySampleParsesWithoutAccount) {
   EXPECT_TRUE(cfg.value().connection.accountId.empty());
   EXPECT_EQ(cfg.value().connection.port, 7496);
 }
+
+// ================================================================ P0 修复轮（07 §2.3，A4-18..A4-20 / D-06）
+// 账户号按 TST-07 的占位约定（DU/U/D 后接 0000…）书写；07 原文的 "DU1234567" / "U1234567" / "D1234567" 只差数字部分，规则相同。
+TEST(Unit_CON_04, T11_ManagedAccountsListedButPrefixMismatchingModeIsRejected) {
+  // A4-18（M:CON-04、CON-04②"必须包含配置的账户号**且前缀与模式一致**"）：直接调用 CheckManagedAccounts，不经过 CON-04①。
+  Trace({.req = "CON-04", .ac = "CON-04.AC2", .type = 'U'});
+  const auto liveWithPaperAccount = Cc(RunMode::Live, "DU0000001", 7496);
+  EXPECT_EQ(CheckManagedAccounts(liveWithPaperAccount, {"DU0000001"}).code(), ErrorCode::ManagedAccountMismatch)
+      << "Live 配置 DU 账户：即使 managedAccounts 列出该号也拒绝（账户与模式不符）";
+  const auto paperWithLiveAccount = Cc(RunMode::Paper, "U0000001", 7497);
+  EXPECT_EQ(CheckManagedAccounts(paperWithLiveAccount, {"U0000001"}).code(), ErrorCode::ManagedAccountMismatch)
+      << "Paper 配置 U 账户：即使 managedAccounts 列出该号也拒绝";
+  EXPECT_EQ(CheckManagedAccounts(paperWithLiveAccount, {"DU0000009", "U0000001"}).code(), ErrorCode::ManagedAccountMismatch);
+}
+
+TEST(Unit_CON_04, T12_PreConnectReplaySkipsAccountAndPortChecks) {
+  // A4-19（M:CON-08、06 Q-21）：Replay 不连接券商，CheckPreConnect 直接成功——账户号为空、端口 7496（Live 默认端口）都不检查
+  Trace({.req = "CON-04,ARC-06", .ac = "CON-04.AC1", .type = 'U'});
+  EXPECT_TRUE(CheckPreConnect(Cc(RunMode::Replay, "", 7496)).ok());
+  EXPECT_TRUE(CheckPreConnect(Cc(RunMode::Replay, "", 7497)).ok());
+}
+
+TEST(Unit_CON_04, T13_PaperPrefixIsExactlyDuNotJustD) {
+  // A4-20（M:CON-09、CON-04①"Paper 须以 DU 开头，Live 不得以 DU 开头"）：以 D 开头但不是 DU 的账户
+  Trace({.req = "CON-04", .ac = "CON-04.AC1", .type = 'U'});
+  EXPECT_EQ(CheckPreConnect(Cc(RunMode::Paper, "D0000001", 7497)).code(), ErrorCode::ModeAccountPrefixMismatch)
+      << "Paper + D 开头（非 DU）→ 拒绝";
+  EXPECT_TRUE(CheckPreConnect(Cc(RunMode::Live, "D0000001", 7496)).ok()) << "Live + D 开头（非 DU）→ 通过前缀检查";
+  EXPECT_EQ(CheckManagedAccounts(Cc(RunMode::Paper, "D0000001", 7497), {"D0000001"}).code(), ErrorCode::ManagedAccountMismatch);
+  EXPECT_TRUE(CheckManagedAccounts(Cc(RunMode::Live, "D0000001", 7496), {"D0000001"}).ok());
+}

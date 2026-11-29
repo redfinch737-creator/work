@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <map>
 #include <utility>
+#include <vector>
 
 #include "domain/numeric/Int128.h"
 #include "domain/portfolio/IntraClassAllocation.h"
@@ -40,7 +41,7 @@ struct Work {
   const ResolvedPrice* price{nullptr};
   Money classContribution{};  ///< 计划前该成员计入类别的金额（Q-27③）
   bool frozen{false};
-  bool canAbsorb{true};       ///< PF-10③ 扣减中是否还能承担（已被取 0 的不再承担）
+  bool canAbsorb{true};       ///< PF-10③：false ⇔ 属于被取 0 的集合 Z（07 §1.4），不再承担扣减
   Money buyAmount{};
   Money sellAmount{};
   Money fee{};
@@ -140,36 +141,62 @@ Result<RebalancePlan> RebalancePlanner::Compute(const PlannerInput& input) const
     }
   }
 
-  // ---------------------------------------------------------------- ③ Core 目标、负值取 0 并在同类按权重扣减
+  // ---------------------------------------------------------------- ③ Core 目标、负值取 0 并在同类按权重扣减（07 §1.4）
+  // 规则（07 §1.4，补充 PF-10③ / 06 通用约定 2）：先用精确有理数迭代确定"承担集合" S，再对 S 的每个成员一次 MulDiv 取整扣减。
+  //   Z₀ = { raw < 0 }；第 k 轮：A_k = { 非 CASH、不在 Z_k、w > 0 }，W_k = Σ_{A_k} w，D_k = −Σ_{Z_k} raw（后几轮被取 0 的成员按 raw 原值计入）；
+  //   A_k 为空 → unreachable，Z_k 成员 final = 0，其余 final = raw；
+  //   xᵢ = rawᵢ − D_k·wᵢ ÷ W_k 全部 ≥ 0（精确比较 rawᵢ·W_k ≥ D_k·wᵢ）→ S = A_k；否则 Z_{k+1} = Z_k ∪ { xᵢ < 0 } 继续。
+  //   取整只此一次：i ∈ S：final = raw − round(D·wᵢ ÷ W)（不分配残差，同 Q-04 / Q-05）；i ∈ Z：final = 0；其余（w = 0 且 raw ≥ 0）：final = raw。
+  //   结果与成员顺序、"合计还是逐个"无关；CASH 与权重为 0 的成员不承担（07 §1.5）。
+  //   原因码按 06 Q-27：LAYER_OVERWEIGHT 只看 core_target_raw < 0（后几轮才取 0 的成员不标）。
   for (const auto cls : kAllClasses) {
+    std::vector<Work*> members;  // N = 该类全部非 CASH 成员
     for (auto& w : work[cls]) {
       if (w.detail.member.IsCash()) continue;
       w.detail.coreTargetRaw = w.detail.memberTarget - w.detail.nonCoreValue;
       w.detail.coreTargetFinal = w.detail.coreTargetRaw;
-      if (w.detail.coreTargetRaw.IsNegative()) AddReason(w.detail.reasons, PlanReason::LAYER_OVERWEIGHT);
+      w.canAbsorb = !w.detail.coreTargetRaw.IsNegative();  // canAbsorb == false ⇔ i ∈ Z_k
+      if (!w.canAbsorb) AddReason(w.detail.reasons, PlanReason::LAYER_OVERWEIGHT);
+      members.push_back(&w);
     }
+    if (std::all_of(members.begin(), members.end(), [](const Work* w) { return w->canAbsorb; })) continue;  // Z₀ 为空：不扣减
+
+    std::int64_t deficit = 0;      // D_k（raw，10⁻⁴ 美元）
+    std::int64_t poolWeight = 0;   // W_k（Ratio raw）
     for (;;) {
-      Money excess{};
-      for (auto& w : work[cls]) {
-        if (w.detail.member.IsCash() || !w.detail.coreTargetFinal.IsNegative()) continue;
-        excess -= w.detail.coreTargetFinal;
-        w.detail.coreTargetFinal = Money{};
-        w.canAbsorb = false;
+      deficit = 0;
+      poolWeight = 0;
+      for (const Work* w : members) {
+        if (!w->canAbsorb) {
+          deficit = int128::CheckedSub(deficit, w->detail.coreTargetRaw.raw());
+        } else if (w->weight > Ratio{}) {
+          poolWeight = int128::CheckedAdd(poolWeight, w->weight.raw());
+        }
       }
-      if (excess.IsZero()) break;
-      // 06 Q-05：超出额 × wᵢ ÷ Σ（剩余可扣成员 w），一次计算取整；剩余可扣成员 = 同类其他未取 0、权重 > 0 的标的
-      Ratio poolWeight{};
-      for (const auto& w : work[cls]) {
-        if (!w.detail.member.IsCash() && w.canAbsorb && w.weight > Ratio{}) poolWeight += w.weight;
+      if (poolWeight == 0) break;  // A_k 为空
+      bool newZero = false;
+      for (Work* w : members) {
+        if (!w->canAbsorb || w->weight <= Ratio{}) continue;
+        // xᵢ < 0 ⇔ rawᵢ × W_k < D_k × wᵢ（W_k > 0，精确 128 位比较，不取整）
+        if (int128::CompareProducts(w->detail.coreTargetRaw.raw(), poolWeight, deficit, w->weight.raw()) < 0) {
+          w->canAbsorb = false;
+          newZero = true;
+        }
       }
-      if (poolWeight.IsZero()) {
-        plan.classes[cls].unreachable = true;  // "该类因 Swing/Intraday 过大无法达标"（PF-10③、§4.3 第 7 条）
-        break;
-      }
-      for (auto& w : work[cls]) {
-        if (w.detail.member.IsCash() || !w.canAbsorb || w.weight <= Ratio{}) continue;
-        w.detail.coreTargetFinal -= Money::FromRaw(int128::MulDiv(excess.raw(), w.weight.raw(), poolWeight.raw()));
-      }
+      if (!newZero) break;  // S = A_k
+    }
+
+    for (Work* w : members) {
+      if (!w->canAbsorb) w->detail.coreTargetFinal = Money{};
+    }
+    if (poolWeight == 0) {
+      plan.classes[cls].unreachable = true;  // "该类因 Swing/Intraday 过大无法达标"（PF-10③、§4.3 第 7 条）；其余成员 final = raw
+      continue;
+    }
+    for (Work* w : members) {
+      if (!w->canAbsorb || w->weight <= Ratio{}) continue;
+      // 06 通用约定 2：D × wᵢ ÷ W 一次计算、四舍五入远离零到 10⁻⁴（07 §1.4 第 4 步；可证 final ≥ 0）
+      w->detail.coreTargetFinal -= Money::FromRaw(int128::MulDiv(deficit, w->weight.raw(), poolWeight));
     }
   }
 

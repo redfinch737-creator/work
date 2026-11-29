@@ -256,3 +256,43 @@ TEST(Unit_PF_08, T14_NetLiqDeviationStrictlyGreaterThanHalfPercentFails) {
   EXPECT_EQ(CheckNetLiquidationDeviation(Usd(100), Usd(0), tol).code(), ErrorCode::InvalidArgument);
   EXPECT_EQ(CheckNetLiquidationDeviation(Usd(100), Usd(-1), tol).code(), ErrorCode::InvalidArgument);
 }
+
+// ================================================================ P0 修复轮（07 §2.4 Agent2 算例，A4-13 / D-04 / M:PF08-01）
+TEST(Unit_PF_08, T15_AnchorWeightsCorePlusSwingShares) {
+  // 06 Q-08：新锚点 = (旧锚点 × 旧 (Core + Swing) 股数 + 成交价 × 成交股数) ÷ 新 (Core + Swing) 股数，一次计算、四舍五入到 10⁻⁴。
+  // 只用 Core 股数加权（变异 M:PF08-01）的结果写在每个情形的注释中，与预期不同。
+  Trace({.req = "PF-08", .ac = "PF-08.AC1", .ex = "EX-PF-08", .rule = "§4.2#2", .type = 'U'});
+  {  // ① Core 60 + Swing 40、锚点 200.0000；再平衡买入 50 股 @300 → (200×100 + 300×50) ÷ 150 = 233.3333（变异：245.4545）
+    auto p = Pos(60, 2'000'000);
+    p.swing = Shares(40);
+    p.swingEntry = Px(200);
+    ASSERT_TRUE(ApplyBuyFill(p, Layer::Core, Shares(50), Px(300), BuySource::Rebalance).ok());
+    EXPECT_EQ(p.core, Shares(110));
+    EXPECT_EQ(p.swing, Shares(40));
+    ASSERT_TRUE(p.stopAnchor.has_value());
+    EXPECT_EQ(*p.stopAnchor, PxRaw(2'333'333));
+    EXPECT_EQ(Stop(p), PxRaw(2'216'700));  // 233.3333 × 0.95 = 221.666635 → 向上取到 0.01 → 221.67
+  }
+  {  // ② Core 60 + Swing 40、锚点 200.0000；波段（SwingStrategy）买入 20 股 @250 → (200×100 + 250×20) ÷ 120 = 208.3333（变异：212.5000）
+    auto p = Pos(60, 2'000'000);
+    p.swing = Shares(40);
+    p.swingEntry = Px(200);
+    p.swingCash = Usd(5'000);  // 层内买入只能用层现金：20 × 250 = 5,000
+    ASSERT_TRUE(ApplyBuyFill(p, Layer::Swing, Shares(20), Px(250), BuySource::SwingStrategy).ok());
+    EXPECT_EQ(p.swing, Shares(60));
+    ASSERT_TRUE(p.stopAnchor.has_value());
+    EXPECT_EQ(*p.stopAnchor, PxRaw(2'083'333));
+  }
+  {  // ③ Core 60.5（含小数股）+ Swing 40、锚点 200.0000；再平衡买入 50 股 @300
+     //   → (200×100.5 + 300×50) ÷ 150.5 = 233.22259… → 233.2226（变异：245.2489）；止损 233.2226 × 0.95 = 221.56147 → 221.57
+    auto p = Pos(0, 2'000'000);
+    p.core = SharesRaw(605'000);
+    p.swing = Shares(40);
+    p.swingEntry = Px(200);
+    ASSERT_TRUE(ApplyBuyFill(p, Layer::Core, Shares(50), Px(300), BuySource::Rebalance).ok());
+    EXPECT_EQ(p.core, SharesRaw(1'105'000));
+    ASSERT_TRUE(p.stopAnchor.has_value());
+    EXPECT_EQ(*p.stopAnchor, PxRaw(2'332'226));
+    EXPECT_EQ(Stop(p), PxRaw(2'215'700));
+  }
+}

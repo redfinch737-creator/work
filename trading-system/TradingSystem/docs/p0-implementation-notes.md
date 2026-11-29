@@ -1,7 +1,9 @@
 # P0 实现说明（Agent3，P0 第 3 步：业务逻辑实现）
 
-> 依据：`03-requirements-spec-v1.2.md`（v1.2.3）、`06-p0-clarifications.md`（第一轮 Q-01..Q-31、第二轮 C-01..C-08、IR-01..IR-07）、头文件 Doxygen 注释。
-> 规格书与 06 文件未改动；未 git commit。日期：2026-11-29。
+> 依据：`03-requirements-spec-v1.2.md`（实现时 v1.2.3；修复轮起 v1.2.4）、`06-p0-clarifications.md`（第一轮 Q-01..Q-31、第二轮 C-01..C-08、IR-01..IR-07）、
+> `07-p0-fix-round-decisions.md`（修复轮裁决，与规格书同等效力）、头文件 Doxygen 注释。
+> 规格书、06、07 文件未改动；未 git commit。日期：2026-11-29。**修复轮（A3-01..A3-09）的全部修改见 §9**；§1–§8 是实现阶段的记录，
+> 其中与修复轮不同之处已在原处加注。
 > 本文配合 `docs/p0-worklist.md`（需求索引、本环境无法完成的项）阅读；工作清单 §9 的 Q-xx 已全部由 06 裁决，实现按裁决落地，不再重复。
 
 ---
@@ -18,7 +20,7 @@
 | 30 个清单测试 + 解除 5 个 SKIP + TdPf.cpp 读 `intraday_unsettled_cash` | 已完成，见 §4 |
 | `scripts/trace.py` | 认按验收点推迟的阶段写法（Q-29）；并入脚本 / 人工结果（`--results`） |
 | 覆盖率 | domain / app 行覆盖 100%，分支 91.63% / 87.00%（≥ 90% / 85%）；`TS_COV_EXCL` 0 处；文件级排除 2 条 |
-| 告警 | gcc 13.3 与 clang 18.1 两个预设干净构建 0 警告（`-Werror`） |
+| 告警 | gcc 13.3 与 clang 18.1 两个预设（`linux-gcc-debug`、`linux-clang-coverage`）在**工作目录**中全新构建 0 警告（`-Werror`）。注（D-12③）：当时不是 `git clone` 干净检出后的构建；以后一律以 `git clone` 后的目录验证（§9.4） |
 | 静态检查 / 头文件自包含 | `static_checks.py all` 全部 PASS；`scripts/check_headers.sh` 150 次编译 PASS |
 
 ---
@@ -42,7 +44,7 @@
 | 有效目标（止损冻结） | `domain/rebalance/EffectiveTarget.cpp` | Q-16：现金占位 / 类内重分配（无可分对象时退回现金占位），最大余数归一 |
 | 触发器 | `domain/rebalance/Triggers.cpp` | 权重偏离；类别盈亏（C-01：|pnl| × 10⁶ ≥ Y × 当前类别市值，精确比较）；定期（Q-12，期键 "YYYY-Qn" / "YYYY-MM"） |
 | 触发抑制 | `domain/rebalance/TriggerSuppressor.cpp` | 规则顺序 8 → 7 → 6 → 1 → 2 → 3；Q-14 冷却；IR-02 `OnEmptyPlan`（Q-16b）；C-05 收盘前窗口 [close − 30min, close) |
-| 再平衡计划 | `domain/rebalance/RebalancePlanner.cpp` | PF-10 全流程：①类目标 → ②类内（含 Q-04 缓冲）→ ③Core 目标（负值超出部分按权重扣减、重复至无负值）→ ④d = 精确有理数后 floor/ceil（Q-07，`MulAddDiv`）→ ⑤最小交易额（Q-17）→ 原因码（Q-27）；IR-01 `FixedFeeEstimator` |
+| 再平衡计划 | `domain/rebalance/RebalancePlanner.cpp` | PF-10 全流程：①类目标 → ②类内（含 Q-04 缓冲）→ ③Core 目标（负值超出部分按权重扣减；**修复轮改为 07 §1.4"先定承担集合、精确计算、最后一次取整"，见 §9.1**）→ ④d = 精确有理数后 floor/ceil（Q-07，`MulAddDiv`）→ ⑤最小交易额（Q-17）→ 原因码（Q-27）；IR-01 `FixedFeeEstimator` |
 | 订单状态机 | `domain/order/OrderStateMachine.cpp` | §4.4 第 1–29 行 + C-02；`Builder` 收集动作与行号，`Commit` 统一写回状态（先取 from 再改） |
 | orderRef / 来源名 | `domain/order/OrderTypes.cpp` | `FormatOrderRef` / `ParseOrderRef`（OMS-04）、`ToString(OrderSource)`（C-03） |
 | 规范化账本导出 | `domain/ledger/Ledger.cpp` | `intraday_unsettled_cash` 列在 `intraday_cash` 之后（IR-03） |
@@ -139,7 +141,7 @@
 | 1 | 工作状态收到**相同**状态的重复 orderStatus（如 Submitted → Submitted），或 PendingCancel 收到 Submitted | 按 Q-19#5 严格处理：表外 → `legal = false` + 告警，状态不变 | 真实 IBKR 经常重复推送相同状态、撤单途中也会再推 Submitted；P3a 前请裁决是否按第 26 行"重复忽略"处理，否则告警会泛滥 |
 | 2 | orderStatus = Filled 先于 execDetails 到达（第 10 行"或 orderStatus = Filled"），之后的成交回报 | 状态已是 Filled → 成交照记（Q-19#1）+ 告警"fill received in state Filled"（row 0） | 这是 IBKR 的正常顺序，建议裁决为"累计未超量时只记账不告警" |
 | 3 | QueryResult 第 1 次未找到（第 8 行） | 保持 Unknown、返回 row 8、不带动作 | `OrderAction` 没有"t₀ + 10 秒再查"的计时动作，第 2 次查询由 OMS 定时（P3a）发起；请确认是否需要新增动作枚举 |
-| 4 | PF-10③ 负值超出部分的扣减 | 每一轮把本轮全部负值的超出部分合计，再按其余成员类内权重一次扣减，重复直到无负值 | 规格书写"按其类内权重扣减，重复直到无负值"，未说明多个负值同时出现时逐个还是合计；现有 TD-PF 样本按此读法全部通过，未验证另一种读法是否给出不同结果 |
+| 4 | PF-10③ 负值超出部分的扣减（**07 §1.4 已裁决，修复轮已改实现，§9.1**） | 每一轮把本轮全部负值的超出部分合计，再按其余成员类内权重一次扣减，重复直到无负值 | 规格书写"按其类内权重扣减，重复直到无负值"，未说明多个负值同时出现时逐个还是合计；现有 TD-PF 样本按此读法全部通过，未验证另一种读法是否给出不同结果 |
 | 5 | PF-10③ 由谁吸收超出部分 | CASH 与权重为 0 的成员不参与吸收 | CASH 没有 Core 层，吸收无意义；请确认 |
 | 6 | Q-16 类内重分配模式下 C 类含 CASH | CASH 按其类内权重参与比例分配 | 请确认 |
 | 7 | `ValidateInstrument`：已知 CBOE 指数代码（VIX、SPX）写成 STK 时拒绝 | Q-31 只给出 VIX 的例子；实现对 {VIX, SPX} 两个代码都拒绝 STK | 清单是否扩展、放在配置还是代码里 |
@@ -201,7 +203,7 @@
 
 ---
 
-## 8. 本次运行结果（2026-11-29，Linux 容器，服务器重启后在 wip/p0-impl 分支上重新构建与重跑）
+## 8. 本次运行结果（2026-11-29，Linux 容器，服务器重启后在 wip/p0-impl 分支上重新构建与重跑；工作目录构建，非 `git clone` 干净检出）
 
 | 项 | 结果 |
 |---|---|
@@ -214,3 +216,79 @@
 | `trace.py --phase P0`（unit + int + fault XML + 静态检查 + manual-results） | 缺口 0、未标需求的测试 0、失败 0、跳过 / 待执行 9；30 条 P0 需求中 25 条完成，5 条未完成（ARC-01、NFR-01、NFR-08、TST-01、TST-05：都在等 Windows / 人工 / Agent1 评审）；19 个 P0 EX 场景全部完成 |
 
 原始输出：`build/trace/summary.md`、`build/linux-clang-coverage/coverage/{summary.txt,gate.txt}`。
+
+---
+
+## 9. 修复轮（07-p0-fix-round-decisions.md §8，A3-01..A3-09；Agent3，2026-11-29）
+
+本轮只改 07 授权的文件：`src/**`、`scripts/**`、`CMakeLists.txt`、`CMakePresets.json`、`cmake/**`、`coverage-exclusions.txt`、`README.md`、
+本文、`docs/ib-connect-smoke.md`（新建）。没有改 `tests/**`、`testdata/**`（Agent4 并行修改），没有接口变更，没有 git 操作。
+构建一律用自己的目录（`build/a3-gcc`、`build/a3-clang`、`build/a3-gcc-release`），不用预设默认目录。
+
+### 9.1 A3-01：PF-10③ 多个负值 / 多轮扣减（07 §1.4）
+
+`RebalancePlanner.cpp` 第 ③ 步重写（头文件注释同步）。对每一类单独计算（CASH 不参与，07 §1.5）：
+
+1. N = 该类全部非 CASH 成员；rawᵢ = `coreTargetRaw` = 成员目标 − 非 Core 部分；Z₀ = { rawᵢ < 0 }（`Work::canAbsorb == false` ⇔ i ∈ Z）。Z₀ 为空 → 不扣减。
+2. 第 k 轮：A_k = { i ∉ Z_k，wᵢ > 0 }，W_k = Σ wᵢ（Ratio raw，`CheckedAdd`），D_k = −Σ_{Z_k} rawⱼ（`CheckedSub`；后几轮被取 0 的成员按 raw 原值计入）。
+   - W_k = 0 → `unreachable = true`，Z 成员 final = 0，其余 final = raw；
+   - 对 i ∈ A_k 精确判断 xᵢ = rawᵢ − D_k·wᵢ ÷ W_k < 0 ⇔ `CompareProducts(rawᵢ, W_k, D_k, wᵢ) < 0`（128 位，不取整、不先算比值）；有新的负值 → 并入 Z、下一轮；没有 → S = A_k。
+3. 只取整一次：i ∈ S：final = raw − `MulDiv(D, wᵢ, W)`（四舍五入远离零到 10⁻⁴，不分配残差）；i ∈ Z：final = 0；w = 0 且 raw ≥ 0：final = raw。
+4. 原因码不变（Q-27）：LAYER_OVERWEIGHT 只看 raw < 0；后几轮才取 0 的成员不标。
+
+旧实现的差别：每一轮都把扣减额取整到 10⁻⁴ 并直接改 final，多轮时累积残差（07 §1.4 算例 A：旧实现 Z = W = 8,249.9999 → 买 99 股）。
+只有一轮扣减时两种做法逐位相同，现有 16 个 TD-PF 样本与原有测试结果不变（已验证，见 9.4）。
+另用一个不入库的小程序（只链接 TradingCore）按 07 算例 A、B 直接调用 `RebalancePlanner::Compute` 核对：
+算例 A → X 0、Y 0、Z 8,250.0000、W 8,250.0000，Z / W 各买 100 股，三类计划后偏离 0，X 原因 {LAYER_OVERWEIGHT}、Y 无原因；
+算例 B → Z 2,000.0000、X / Y 0。Agent4 的 `Unit_PF_10.T32`（TD-PF-17）、`T33`（算例 B）在本实现上通过。
+
+### 9.2 A3-02 / A3-03：版本 v1.2.4 与 ARC-05 措辞
+
+- `SpecVersion()` = "1.2.4"（`BuildInfo.h/.cpp`）；`CMakeLists.txt` 的 DESCRIPTION 与文件头 → v1.2.4。与 Agent4 的 A4-22（`Unit_TST_02.T01`）须同一次合并。
+- `README.md`：规格书 v1.2.4、当前阶段 = P0 修复轮；删掉"`.cpp` 为空实现"等过时说法；补 07 / 实现说明 / 验收报告 / 最小连接程序的链接、
+  `linux-gcc-release` 预设、`coverage.sh --build-dir`、`trace.py --strict`、`TS_BUILD_IB_SMOKE`；写明验证以 `git clone` 干净检出为准。
+- `Int128.h`、`Int128Portable.h`、`Int128.cpp` 的注释改为引用 ARC-05（v1.2.4）新措辞；逻辑未改。
+
+### 9.3 其余任务
+
+| # | 修改 |
+|---|---|
+| A3-04 | `coverage-exclusions.txt` 两行改为"已批准（Agent1，2026-11-29，07 §1.11）"并写明失效条件（OMS-05 / P3a、DAT-12 / P1b；P3a 前不得调用 `Submit`）。`coverage.sh` 与 `coverage.ps1` 注释写明只跑 Unit + Int、不含 Fault（Fault 测 Fake 故障注入与启动失败路径，计入会掩盖单元 / 集成层的缺口；Fault 照常由 `ctest -L fault` 运行）。`coverage.sh` 新增 `--build-dir <目录>`（或环境变量 `TS_COVERAGE_BUILD_DIR`），供并行开发使用自己的构建目录 |
+| A3-05 | 最小连接程序 `src/infra/tools/ib_connect_smoke/`：`SmokeChecklist.h/.cpp`（标准库 + TradingCore；默认构建、`-Werror`）、`SmokeChecklistSelfCheck.cpp`（模拟回调序列自检，ctest 标签 `tool`）、`IbConnectSmoke.cpp`（TWS 部分，**本环境未编译、未运行**）、`CMakeLists.txt`；顶层 `TS_BUILD_IB_SMOKE`（默认 OFF）与 `TS_TWSAPI_DIR`；`enable_testing()` 提前到 `add_subdirectory` 之前；`static_checks.py forbidden-calls` 扫描该目录（只读检查，目录缺失也失败）；`check_headers.sh` 纳入该目录头文件。说明见 `docs/ib-connect-smoke.md` |
+| A3-06 | `cmake/CompilerOptions.cmake`：GCC ≥ 12 的 Release / RelWithDebInfo / MinSizeRel 局部加 `-Wno-array-bounds -Wno-stringop-overflow`（只此两项，其余告警仍为错误）。说明：只关 `-Warray-bounds` 后，同一处（`OrderStateMachine.cpp` 中 `TransitionResult` 拷贝构造内联的 `std::vector<OrderAction>` memmove）改报 `-Wstringop-overflow`，两者是同一个 GCC 误报，07 写的是"局部关闭 `-Warray-bounds`"，这里多关一项同源告警，请 Agent1 / Agent5 知悉。新增 `linux-gcc-release` 配置 / 构建 / 测试预设（`linux-gcc-release-unit`） |
+| A3-07 | `trace.py --strict`：无缺口、无失败但有跳过 / 待执行 / 待评审项或「未完成」需求时退出码 **3**（缺口 / 失败仍为 1，参数错误 2）；summary.md 另列"未完成的需求 / 场景"。`trace.ps1 -Strict`、`ci.ps1 -Strict`（传给 trace.ps1）。不加开关时行为与以前相同。阶段退出判定一律用 `--strict` 或 summary.md |
+| 协调请求 | `scripts/make_manifest.py` 的 `SKIP_NAMES` 加入 `REVIEW.md`（07 §3 D-12④：`testdata/TD-PF/REVIEW.md` 不列入 MANIFEST；Agent4 经协调人提出）；`make_manifest.py --check` → "MANIFEST 一致" |
+| A3-08 | 本节；§1 / §8 中"干净构建"改为写明是工作目录构建（D-12③） |
+
+### 9.4 本轮运行结果（2026-11-29，Linux 容器，**工作目录**构建：Agent4 仍在并行修改 tests / testdata，不是 `git clone` 干净检出）
+
+| 项 | 结果 |
+|---|---|
+| gcc 13.3 `linux-gcc-debug`（`build/a3-gcc`） | 构建 rc = 0，**0 警告**（`-Werror`） |
+| clang 18.1 `linux-clang-coverage`（`build/a3-clang`） | 构建 rc = 0，**0 警告** |
+| gcc 13.3 `linux-gcc-release`（`build/a3-gcc-release`，全新配置） | 构建 rc = 0，**0 警告**（`-Werror`，D-09 已解决）；433 个测试全部通过 |
+| TradingTests（构建时 tests/ 的快照：Unit 413 / Int 16 / Fault 4 / Stress 0） | gcc、clang 各 433 / 433 通过；`--gtest_shuffle` 种子 12345 / 777 / 20261129 全过；`--gtest_shuffle --gtest_repeat=20` 各 20 轮全过 |
+| ctest（gcc debug、gcc release） | unit / int / stress / fault / tool 全部通过；sys 预设禁用（Not Run） |
+| `SmokeChecklistSelfCheck`（`ctest -L tool`） | 53 项断言全部通过 |
+| `scripts/coverage.sh --build-dir build/a3-clang` | domain 行 2678/2678 = 100%、分支 1813/1966 = **92.22%**；app 行 328/328 = 100%、分支 174/200 = **87.00%**；`TS_COV_EXCL` 0 处；门槛 PASS |
+| `static_checks.py all` | 9 项全部 PASS（includes 的 TradingApp 部分与 calendar-copy 仍因无源码 / 未交付而跳过）；forbidden-calls 扫描 ib_connect_smoke 4 个文件 |
+| `check_headers.sh` | 152 次编译 PASS（新增 `SmokeChecklist.h`） |
+| `trace.py --phase P0`（Unit + Int + Fault XML + 静态检查 + manual-results） | 缺口 0、未标需求的测试 0、失败 0、跳过 / 待执行 9；未完成需求 5 条（ARC-01、NFR-01、NFR-08、TST-01、TST-05，均等 Windows / 人工）；rc = 0 |
+| `trace.py --phase P0 --strict` | 同上，**rc = 3**（预期：Windows / 人工项未完成） |
+
+### 9.5 A3-09 状态（收尾验证）
+
+A3-09 要求在 Agent4 的 23 条合并之后、从 `git clone` 干净检出做统一验证。本轮 Agent3 按并行规则不做 git 操作，上表是工作目录上的
+预验证（含当时 tests/ 中 Agent4 已有的修改）。**待两边合并后由协调人或 Agent5 执行**（命令见 07 §8 A3-09 与本节）：
+
+```bash
+git clone <仓库> /tmp/p0-verify && cd /tmp/p0-verify/TradingSystem
+cmake --preset linux-gcc-debug && cmake --build --preset linux-gcc-debug                      # 0 警告
+cmake --preset linux-gcc-release && cmake --build --preset linux-gcc-release                  # 0 警告（D-09）
+ctest --test-dir build/linux-gcc-debug -L "unit|int|stress|fault|tool" --output-on-failure
+build/linux-gcc-debug/tests/TradingTests --gtest_shuffle --gtest_repeat=20 --gtest_brief=1
+scripts/coverage.sh                                                                            # 门槛 PASS（clang 构建 + 测试）
+python3 scripts/static_checks.py all
+python3 scripts/trace.py --spec ../03-requirements-spec-v1.2.md --phase P0 --results <static-checks.tsv> --results docs/manual-results.md <unit/int/fault xml>
+python3 scripts/trace.py ... --strict                                                          # 预期 rc = 3（Windows / 人工项）
+```

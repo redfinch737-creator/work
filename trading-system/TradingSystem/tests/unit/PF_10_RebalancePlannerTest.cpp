@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <string>
 
 #include "FakeMiscPorts.h"
@@ -156,8 +157,10 @@ TEST(Unit_PF_10, T17_ExPf06NoTslaOrderAndNvdaTargetReducedTo15000) {
 
 // ---------------------------------------------------------------- PF-10.AC3：偏离 ≥ 1 个百分点的类别都带原因
 TEST(Unit_PF_10, T18_EveryClassDeviatingAtLeast1ppHasReason) {
-  Trace({.req = "PF-10", .ac = "PF-10.AC3", .dataset = "TD-PF-03,TD-PF-09", .type = 'U'});
-  for (const char* path : {"TD-PF/td-pf-03-high-price-brka.json", "TD-PF/td-pf-09-target-0-0-100.json"}) {
+  // 修复轮（07 A4-05）：加入 TD-PF-20（A、C 偏离恰好 1.000000pp，"≥ 1 个百分点"含等于）
+  Trace({.req = "PF-10", .ac = "PF-10.AC3", .dataset = "TD-PF-03,TD-PF-09,TD-PF-20", .type = 'U'});
+  for (const char* path : {"TD-PF/td-pf-03-high-price-brka.json", "TD-PF/td-pf-09-target-0-0-100.json",
+                           "TD-PF/td-pf-20-deviation-exactly-1pp.json"}) {
     auto s = LoadTdPf(path);
     ASSERT_TRUE(s.ok()) << s.error().message;
     fakes::FakeFeeEstimator fees;
@@ -416,4 +419,170 @@ TEST(Unit_PF_10, T30_EffectiveTargetFrozenNotInAnyClassIsInvalid) {
   const auto et = ComputeEffectiveTarget(t, {Con(77)}, FrozenAllocationMode::CashPlaceholder);
   ASSERT_FALSE(et.ok());
   EXPECT_EQ(et.error().code, ErrorCode::InvalidArgument);
+}
+
+// ================================================================ P0 修复轮（07-p0-fix-round-decisions §2.3 / §7，Agent4 A4-01..A4-08）
+// 预期值来自 07 §1.4 的算例 A / B 与 TD-PF-17..21（Agent4 手算，计算过程写在各 JSON 的 calculation 中），不取被测代码的输出。
+namespace {
+
+const MemberPlanDetail* MemberOf(const RebalancePlan& plan, ClassMember m) {
+  for (const auto& d : plan.members) {
+    if (d.member == m) return &d;
+  }
+  return nullptr;
+}
+
+bool HasReason(const std::vector<PlanReason>& rs, PlanReason r) { return std::find(rs.begin(), rs.end(), r) != rs.end(); }
+
+/// 直接构造 PlannerInput 的一个持仓（Core / Swing 股数、价格），并登记可下单的当前价。
+void AddPosition(PlannerInput& in, std::int64_t con, AssetClass cls, Quantity core, Quantity swing, Price price) {
+  InstrumentPosition p;
+  p.instrument = Con(con);
+  p.assetClass = cls;
+  p.core = core;
+  p.swing = swing;
+  in.snapshot.positions.push_back(p);
+  ResolvedPrice rp;
+  rp.price = price;
+  in.snapshot.prices[p.instrument] = rp;
+}
+
+MemberWeight Mw(std::int64_t con, std::int64_t raw) { return MemberWeight{ClassMember::Of(Con(con)), RatioRaw(raw)}; }
+
+}  // namespace
+
+TEST(Unit_PF_10, T32_TdPf17MultiRoundNegativeDeductionRoundsOnce) {
+  // A4-01 / 07 §1.4 算例 A：X 先为负；按剩余权重扣减后 Y 也为负 → S = {Z, W}，D = 1,500 → Z、W 各 8,250.0000、各买 100 股。
+  // 每轮取整的旧实现得 8,249.9999、买 99 股；Y 不退出承担集合（变异 M:PF10-10）得 8,333.3333、买 101 股。
+  Trace({.req = "PF-10", .ac = "PF-10.AC1,PF-10.AC2,PF-10.AC3", .ex = "EX-PF-06", .dataset = "TD-PF-17", .type = 'U'});
+  RunTdPf("TD-PF/td-pf-17-multi-round-negative-deduction.json");
+  auto s = LoadTdPf("TD-PF/td-pf-17-multi-round-negative-deduction.json");
+  ASSERT_TRUE(s.ok()) << s.error().message;
+  fakes::FakeFeeEstimator fees;
+  RebalancePlanner planner(PlannerConfig{}, fees);
+  const auto plan = planner.Compute(s.value().input);
+  ASSERT_TRUE(plan.ok()) << plan.error().message;
+  const auto* x = MemberOf(plan.value(), ClassMember::Of(Con(900001702)));
+  const auto* y = MemberOf(plan.value(), ClassMember::Of(Con(900001703)));
+  const auto* z = MemberOf(plan.value(), ClassMember::Of(Con(900001704)));
+  const auto* w = MemberOf(plan.value(), ClassMember::Of(Con(900001705)));
+  ASSERT_TRUE(x && y && z && w);
+  EXPECT_EQ(x->coreTargetFinal, Usd(0));
+  EXPECT_EQ(y->coreTargetRaw, Usd(500));
+  EXPECT_EQ(y->coreTargetFinal, Usd(0)) << "第 1 轮才取 0 的成员 final = 0";
+  EXPECT_FALSE(HasReason(y->reasons, PlanReason::LAYER_OVERWEIGHT)) << "Q-27：LAYER_OVERWEIGHT 只看 core_target_raw < 0";
+  EXPECT_EQ(z->coreTargetFinal, Usd(8'250));
+  EXPECT_EQ(w->coreTargetFinal, Usd(8'250));
+  EXPECT_EQ(z->plannedShares, 100);
+  EXPECT_EQ(w->plannedShares, 100);
+  EXPECT_FALSE(plan.value().classes[AssetClass::B].unreachable);
+  EXPECT_EQ(plan.value().classes[AssetClass::B].projectedValue, Usd(30'000));
+}
+
+TEST(Unit_PF_10, T33_TwoNegativesInOneRoundOnlySurvivorAbsorbs) {
+  // A4-02 / 07 §1.4 算例 B（验收报告 M:PF10-10 的反例）：B 类目标 30,000，X 20 / Y 40 / Z 40；
+  // 非 Core：X 15,000（Swing 150 股 @100）、Y 13,000（Swing 130 股 @100）、Z 0 → raw：X −9,000、Y −1,000、Z 12,000
+  // → Z₀ = {X, Y}，A₀ = {Z}，D = 10,000 → Z final = 12,000 − 10,000 = 2,000.0000、X / Y = 0；买 Z 20 股 @100。
+  // 若被取 0 的成员仍按权重参与承担：Z 只扣 10,000 × 0.4 = 4,000 → 8,000（错）。
+  Trace({.req = "PF-10", .ac = "PF-10.AC2", .ex = "EX-PF-06", .type = 'U'});
+  PlannerInput in;
+  in.snapshot.asOf = Utc(2026, 3, 9, 15, 0);
+  in.now = in.snapshot.asOf;
+  AddPosition(in, 900009101, AssetClass::A, Shares(80), Shares(0), Px(500));    // 40,000
+  AddPosition(in, 900009102, AssetClass::B, Shares(0), Shares(150), Px(100));   // X：非 Core 15,000
+  AddPosition(in, 900009103, AssetClass::B, Shares(0), Shares(130), Px(100));   // Y：非 Core 13,000
+  AddPosition(in, 900009104, AssetClass::B, Shares(0), Shares(0), Px(100));     // Z：无持仓
+  in.snapshot.accountCash = Usd(32'000);  // NAV = 40,000 + 15,000 + 13,000 + 32,000 = 100,000
+  in.snapshot.brokerNetLiquidation = Usd(100'000);
+  in.target.targetVersion = 1;
+  in.target.classShare[AssetClass::A] = RatioRaw(400'000);
+  in.target.classShare[AssetClass::B] = RatioRaw(300'000);
+  in.target.classShare[AssetClass::C] = RatioRaw(300'000);
+  in.target.memberWeights[AssetClass::A] = {Mw(900009101, 1'000'000)};
+  in.target.memberWeights[AssetClass::B] = {Mw(900009102, 200'000), Mw(900009103, 400'000), Mw(900009104, 400'000)};
+  in.target.memberWeights[AssetClass::C] = {MemberWeight{ClassMember::Cash(), RatioRaw(1'000'000)}};
+  fakes::FakeFeeEstimator fees;
+  RebalancePlanner planner(PlannerConfig{}, fees);
+  const auto plan = planner.Compute(in);
+  ASSERT_TRUE(plan.ok()) << plan.error().message;
+  const auto* x = MemberOf(plan.value(), ClassMember::Of(Con(900009102)));
+  const auto* y = MemberOf(plan.value(), ClassMember::Of(Con(900009103)));
+  const auto* z = MemberOf(plan.value(), ClassMember::Of(Con(900009104)));
+  ASSERT_TRUE(x && y && z);
+  EXPECT_EQ(x->memberTarget, Usd(6'000));
+  EXPECT_EQ(x->coreTargetRaw, Usd(-9'000));
+  EXPECT_EQ(y->coreTargetRaw, Usd(-1'000));
+  EXPECT_EQ(z->coreTargetRaw, Usd(12'000));
+  EXPECT_EQ(x->coreTargetFinal, Usd(0));
+  EXPECT_EQ(y->coreTargetFinal, Usd(0));
+  EXPECT_EQ(z->coreTargetFinal, Usd(2'000));
+  EXPECT_EQ(x->reasons, std::vector<PlanReason>{PlanReason::LAYER_OVERWEIGHT});
+  EXPECT_EQ(y->reasons, std::vector<PlanReason>{PlanReason::LAYER_OVERWEIGHT});
+  EXPECT_TRUE(z->reasons.empty());
+  EXPECT_EQ(z->plannedShares, 20);
+  ASSERT_EQ(plan.value().items.size(), 1u);
+  EXPECT_EQ(plan.value().items[0].instrument, Con(900009104));
+  EXPECT_EQ(plan.value().items[0].side, Side::Buy);
+  EXPECT_EQ(plan.value().items[0].shares, 20);
+  EXPECT_FALSE(plan.value().classes[AssetClass::B].unreachable);
+}
+
+TEST(Unit_PF_10, T34_TdPf18FeeTurnsZeroGapIntoCashInsufficient) {
+  // A4-03（M:PF10-09、Q-17、PF-10⑥）：可用 495；买 SPY 1 股 495 + 手续费 1.00 = 496 → 缺口 1 > 0 → CASH_INSUFFICIENT
+  Trace({.req = "PF-10,PF-05", .ac = "PF-10.AC1,PF-10.AC3,PF-05.AC3", .dataset = "TD-PF-18", .type = 'U'});
+  RunTdPf("TD-PF/td-pf-18-fee-causes-cash-gap.json");
+}
+
+TEST(Unit_PF_10, T35_TdPf19CashGapExactlyZeroIsNotInsufficient) {
+  // A4-04（M:PF10-07）：同 TD-PF-18 但手续费 0 → 需求 495 = 可用 495 → 缺口 0 → 不标 CASH_INSUFFICIENT；计划后 CASH 500
+  Trace({.req = "PF-10,PF-05", .ac = "PF-10.AC1,PF-10.AC3,PF-05.AC3", .dataset = "TD-PF-19", .type = 'U'});
+  RunTdPf("TD-PF/td-pf-19-cash-gap-exactly-zero.json");
+}
+
+TEST(Unit_PF_10, T36_TdPf20DeviationExactly1ppBorrowsOtherClassReasons) {
+  // A4-05（M:PF10-12、Q-27⑥）：A、C 偏离恰好 1.000000pp；C 只有 CASH、成员无原因 → 类别原因 = 其他类成员原因并集 {INTEGER_SHARES}
+  Trace({.req = "PF-10", .ac = "PF-10.AC1,PF-10.AC3", .dataset = "TD-PF-20", .type = 'U'});
+  RunTdPf("TD-PF/td-pf-20-deviation-exactly-1pp.json");
+}
+
+TEST(Unit_PF_10, T37_TdPf21AllClassesDownPlanEmpty) {
+  // A4-08（D-11、§6.3"三类同涨同跌"的同跌一半）
+  Trace({.req = "PF-10,PF-20", .ac = "PF-10.AC1", .ex = "EX-PF-07", .dataset = "TD-PF-21", .type = 'U'});
+  RunTdPf("TD-PF/td-pf-21-all-classes-down.json");
+}
+
+TEST(Unit_PF_10, T38_FrozenSymbolWithPositiveWeightIsNeverBought) {
+  // A4-06（M:PF10-14、§4.2 第 13 行"冻结标的不出现在任何买入计划中"）：直接构造有效目标，冻结标的 X 仍有权重 0.5 且远低于目标。
+  // NAV 100,000；A 40%：X 冻结（Core 10 股 @100 = 1,000，目标 20,000）、Y 未冻结（无持仓 @100，目标 20,000）；B 0%；C 60% 只有 CASH。
+  // 预期：X 无订单、plannedShares 0、原因含 FROZEN_SYMBOL；Y 照常买 200 股（20,000 ÷ 100）。
+  Trace({.req = "PF-10,RSK-12", .ac = "PF-10.AC3", .rule = "§4.2#13", .type = 'U'});
+  PlannerInput in;
+  in.snapshot.asOf = Utc(2026, 3, 9, 15, 0);
+  in.now = in.snapshot.asOf;
+  AddPosition(in, 900009201, AssetClass::A, Shares(10), Shares(0), Px(100));
+  AddPosition(in, 900009202, AssetClass::A, Shares(0), Shares(0), Px(100));
+  in.snapshot.accountCash = Usd(99'000);
+  in.snapshot.brokerNetLiquidation = Usd(100'000);
+  in.target.targetVersion = 1;
+  in.target.classShare[AssetClass::A] = RatioRaw(400'000);
+  in.target.classShare[AssetClass::C] = RatioRaw(600'000);
+  in.target.memberWeights[AssetClass::A] = {Mw(900009201, 500'000), Mw(900009202, 500'000)};
+  in.target.memberWeights[AssetClass::C] = {MemberWeight{ClassMember::Cash(), RatioRaw(1'000'000)}};
+  in.target.frozen = {Con(900009201)};
+  fakes::FakeFeeEstimator fees;
+  RebalancePlanner planner(PlannerConfig{}, fees);
+  const auto plan = planner.Compute(in);
+  ASSERT_TRUE(plan.ok()) << plan.error().message;
+  for (const auto& item : plan.value().items) {
+    EXPECT_FALSE(item.instrument == Con(900009201) && item.side == Side::Buy) << "冻结标的不得出现在买入计划中";
+  }
+  const auto* x = MemberOf(plan.value(), ClassMember::Of(Con(900009201)));
+  const auto* y = MemberOf(plan.value(), ClassMember::Of(Con(900009202)));
+  ASSERT_TRUE(x && y);
+  EXPECT_EQ(x->coreTargetFinal, Usd(20'000));
+  EXPECT_EQ(x->plannedShares, 0);
+  EXPECT_TRUE(HasReason(x->reasons, PlanReason::FROZEN_SYMBOL));
+  EXPECT_EQ(y->plannedShares, 200);
+  ASSERT_EQ(plan.value().items.size(), 1u);
+  EXPECT_EQ(plan.value().items[0].instrument, Con(900009202));
 }

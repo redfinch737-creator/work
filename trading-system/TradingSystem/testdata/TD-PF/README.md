@@ -1,9 +1,11 @@
 # TD-PF-01..nn —— 组合样本与手工预期计划（JSON）
 
-- 编号 / 版本：TD-PF v1（16 个样本；TD-PF-07 为 v2，v1 骨架保留不改，TST-07"只增加新版本"）
+- 编号 / 版本：TD-PF v1（21 个正式样本：TD-PF-01..21；TD-PF-07 为 v2，v1 骨架保留不改，TST-07"只增加新版本"）。
+  TD-PF-17..21 为 P0 修复轮新增（07-p0-fix-round-decisions §7 A4-01/03/04/05/08，Agent4，2026-11-29）
 - 来源：手工编写（§6.3）。**Agent4 已手算（2026-11-29）**，每个样本的 `calculation` 字段写出计算过程摘要，`reviewed_by = "Agent4"`；
-  **仍需第二人复核**（§6.3"手工编写 + 第二人复核"）：复核人请在 `second_review` 填 `{"by": "<姓名>", "date": "YYYY-MM-DD"}`。
-  复核前这些样本可以驱动开发（测试红 → 绿），但 P0 退出前必须完成复核。
+  §6.3 要求"手工编写 + 第二人复核"。**复核记录登记在本目录的 `REVIEW.md`**（07 §3 D-12④）：样本文件**不得原地修改**
+  （TST-07"只增加新版本"，原地修改会使 MANIFEST 的 SHA-256 失效）；`second_review` 字段保持 null，不再用于登记复核。
+  `REVIEW.md` 与本 README 一样是说明文件，不列入 `MANIFEST.sha256`。复核前样本可以驱动开发（测试红 → 绿），但 P0 退出前必须完成复核。
   Agent4 另用一个一次性的精确分数计算器（不在仓库中、与被测代码无关）核对了全部手算结果的算术。
 - 算法依据：规格书 PF-10 ①–⑧ + 06-p0-clarifications Q-03/04/05/07/10/16/17/27（比较规则 Q-27 **已确认**：金额 / 价格 / 股数比 10⁻⁴，比例比 10⁻⁶）
 - 用途：PF-03..12、PF-17..21、RSK-04、RSK-11、RSK-12；**P0 重点：PF-10.AC1（每个样本的计划与预期 JSON 完全相等）**、PF-07、PF-08、EX-PF-01/02/06/07/13/15
@@ -21,7 +23,7 @@
 | TD-PF-05 | 某类为空 | EX-PF-13 |
 | TD-PF-06 | Core 不够卖 | PF-10⑧ CORE_INSUFFICIENT |
 | TD-PF-07 | Core 目标为负 | EX-PF-06、PF-10.AC2 |
-| TD-PF-08 | 三类同涨同跌 | EX-PF-07（计划为空） |
+| TD-PF-08 | 三类同涨同跌（同涨） | EX-PF-07（计划为空） |
 | TD-PF-09 | Target 0/0/100 | EX-NM-04、PF-03 |
 | TD-PF-10 | 含小数股（10.5432 股） | EX-PF-15 |
 | TD-PF-11 | 含止损冻结标的 | RSK-12、PF-10⑧ FROZEN_SYMBOL |
@@ -30,6 +32,11 @@
 | TD-PF-14 | 净值偏差 0.6% | PF-08.AC4（期望 error = NET_LIQ_DEVIATION） |
 | TD-PF-15 | 计划阶段现金不足（Q-17 算例） | PF-10⑧ CASH_INSUFFICIENT、PF-05.AC3（CASH 0 → 500） |
 | TD-PF-16 | CASH 低于缓冲，从同类按权重扣（Q-04 算例 2） | PF-05.AC3 |
+| TD-PF-17 | PF-10③ 多轮负值扣减（07 §1.4 算例 A） | PF-10.AC1/AC2、07 #4、变异 M:PF10-10 |
+| TD-PF-18 | 手续费造成现金缺口 1（不计手续费缺口 0） | PF-10⑥、Q-17、变异 M:PF10-09 |
+| TD-PF-19 | 现金缺口恰好为 0 → 不标 CASH_INSUFFICIENT | Q-17、变异 M:PF10-07 |
+| TD-PF-20 | 计划后偏离恰好 1 个百分点、C 类成员无原因 | PF-10⑧、Q-27⑥、变异 M:PF10-12 |
+| TD-PF-21 | 三类同跌（TD-PF-08 的同跌版本） | EX-PF-07、§6.3 |
 
 ### 现有文件
 
@@ -51,7 +58,16 @@
 | `td-pf-14-net-liq-deviation.json` | 本地 100,600 vs 券商 100,000 | NET_LIQ_DEVIATION |
 | `td-pf-15-cash-insufficient.json` | Q-17 算例 | 买 SPY 1 股不缩减，CASH_INSUFFICIENT |
 | `td-pf-16-cash-buffer-raise.json` | Q-04 算例 2 | TLT 17,878.7879、GOVT 11,621.2121、CASH 500 |
-| `td-pf-07-core-target-negative.json` | v1 骨架（Agent3） | 保留不改；测试使用 v2 |
+| `td-pf-17-multi-round-negative-deduction.json` | 07 §1.4 算例 A：X 先负、Y 第 1 轮变负 | S = {Z, W}；Z、W core_target_final 8,250.0000，各买 100 股（每轮取整的旧算法得 8,249.9999、99 股） |
+| `td-pf-18-fee-causes-cash-gap.json` | 可用 495，买 SPY 1 股 495 + 手续费 1.00 | 缺口 1 → SPY 与 A 类 CASH_INSUFFICIENT；CASH 计划后 499；NVDA INTEGER_SHARES |
+| `td-pf-19-cash-gap-exactly-zero.json` | 同 TD-PF-18、手续费 0 | 缺口 0 → **不**标 CASH_INSUFFICIENT；CASH 计划后 500 |
+| `td-pf-20-deviation-exactly-1pp.json` | A 高价股 19.5 股 @2,000；C 只有 CASH | 空计划；A、C 偏离 0.010000；A [INTEGER_SHARES]；C 取其他类原因 [INTEGER_SHARES] |
+| `td-pf-21-all-classes-down.json` | TD-PF-08 持仓、价格统一 −10% | 计划为空 |
+| `td-pf-07-core-target-negative.json` | v1 骨架（Agent3） | **作废，不得作为依据**（`expected._status = DRAFT`，只有 2 个成员的骨架）；按 TST-07 保留不改；测试使用 v2 |
+
+**TD-PF-18 / 19 与 07 原数字的差异**（Agent4，待 Agent1 确认，记录在两个样本的 `calculation` 第 2 条）：07 A4-03 写的
+"NVDA 100 股 @500、NAV 100,495"按 §4.6 会使现金缓冲 = max(500, 100,495 × 0.5%) = 502.4750，TD-PF-19 的缺口变成 2.475 而不是 0；
+为保持 07 的意图与关键数字（缓冲 500、可用 495、缺口 1 / 0、CASH 计划后 499 / 500），NVDA 价格改为 495.05，NAV = 100,000。
 
 ## 文件结构
 
@@ -61,7 +77,7 @@
   "version": 1,
   "title": "Core 目标为负（EX-PF-06）",
   "source": "manual",
-  "reviewed_by": null,                       // 第二人复核后填姓名与日期
+  "reviewed_by": "Agent4",                   // 编写并手算的人；第二人复核登记在 REVIEW.md
   "covers": { "req": ["PF-10.AC2"], "ex": ["EX-PF-06"] },
 
   "input": {
@@ -124,7 +140,7 @@
 | 位置 | 字段 | 说明 |
 |---|---|---|
 | 顶层 | `calculation` | 手算过程摘要（字符串数组） |
-| 顶层 | `second_review` | 第二人复核记录，复核前为 null |
+| 顶层 | `second_review` | 保持 null（样本不原地修改）；第二人复核记录一律登记在 `REVIEW.md`（07 §3 D-12④） |
 | 顶层 | `needs_interface_change` | 该样本依赖的接口变更请求（如 TD-PF-13 → IR-03），测试据此 SKIP |
 | `input` | `effective_target` | 可选：手算的有效目标 `{class_share: {A: "0.4", …}, weights: {A: [{member, weight: "1"}], …}}`；缺省 = Target 整数 / 100 |
 | `input.positions[]` | `intraday_unsettled_cash` | 可选：盘中日内买卖产生、收盘前未结算的现金差额（IR-03） |

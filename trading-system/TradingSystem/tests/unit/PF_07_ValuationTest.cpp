@@ -243,3 +243,44 @@ TEST(Unit_PF_07, T10_NetLiquidationUsesActualSharesAndSubtractsBorrowing) {
   EXPECT_EQ(v.value().items[1].intradayQuotaValue, Usd(6'000));
   EXPECT_EQ(v.value().items[1].classContribution, Usd(15'000));
 }
+
+// ================================================================ P0 修复轮（07 §2.3 M:PF07-06，A4-14 / D-05）
+TEST(Unit_PF_07, T11_MarketClosedMakesEveryClassNonEvaluableIncludingCashOnlyClass) {
+  // PF-06 / PF-08④：休市时不评估触发器 → ValuePortfolio 的 classEvaluable 三类都为 false。
+  // C 类只含 CASH（没有任何持仓标的、也就没有"价格不可用于触发"的标的），它的 false 只能来自"休市"这一条规则。
+  // 对照组：同一组合在开市时 A、B、C 都可评估。
+  Trace({.req = "PF-07,PF-06,PF-08", .ac = "PF-07.AC1,PF-08.AC3", .rule = "§4.1", .type = 'U'});
+  PortfolioSnapshot s;
+  InstrumentPosition spy, tsla;
+  spy.instrument = Con(900001401);
+  spy.assetClass = AssetClass::A;
+  spy.core = Shares(100);
+  tsla.instrument = Con(900001402);
+  tsla.assetClass = AssetClass::B;
+  tsla.core = Shares(100);
+  s.positions = {spy, tsla};
+  s.accountCash = Usd(30'000);  // C 类 = 自由现金（只含 CASH）
+  s.brokerNetLiquidation = Usd(100'000);
+  ResolvedPrice open400, open300;
+  open400.price = Px(400);
+  open300.price = Px(300);
+  s.prices[spy.instrument] = open400;
+  s.prices[tsla.instrument] = open300;
+  {
+    const auto v = ValuePortfolio(s);
+    ASSERT_TRUE(v.ok()) << v.error().message;
+    for (const auto cls : kAllClasses) EXPECT_TRUE(v.value().classEvaluable[cls]) << "开市对照组 " << ToString(cls);
+  }
+  for (auto& [id, p] : s.prices) {  // 休市：按 PF-08④ 用上一收盘价，不可用于触发 / 下单（与 ResolveCurrentPrice 的休市结果一致）
+    p.basis = PriceBasis::LastClose;
+    p.marketOpen = false;
+    p.usableForTriggers = false;
+    p.usableForOrders = false;
+  }
+  const auto v = ValuePortfolio(s);
+  ASSERT_TRUE(v.ok()) << v.error().message;
+  EXPECT_FALSE(v.value().classEvaluable[AssetClass::A]);
+  EXPECT_FALSE(v.value().classEvaluable[AssetClass::B]);
+  EXPECT_FALSE(v.value().classEvaluable[AssetClass::C]) << "休市：只含 CASH 的 C 类也不评估";
+  EXPECT_EQ(v.value().classValue[AssetClass::C], Usd(30'000)) << "估值照常";
+}

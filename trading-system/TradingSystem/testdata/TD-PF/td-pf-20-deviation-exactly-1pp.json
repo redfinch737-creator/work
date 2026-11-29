@@ -1,0 +1,194 @@
+{
+  "id": "TD-PF-20",
+  "version": 1,
+  "title": "计划后偏离恰好 1 个百分点（07 A4-05，M:PF10-12、Q-27⑥）：A 高价股买不起 1 股 → A 偏离 1.000000pp [INTEGER_SHARES]；C 只有 CASH，偏离 1.000000pp 且成员无原因 → 取其他类成员原因并集 [INTEGER_SHARES]；空计划",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": {
+    "req": [
+      "PF-10.AC1",
+      "PF-10.AC3"
+    ],
+    "ex": []
+  },
+  "calculation": [
+    "依据：PF-10⑧（任一类计划后偏离 ≥ 1 个百分点必须带原因，含等于）、06 Q-27⑥（类别成员并集为空且偏离 ≥ 1pp → 取其他类成员原因并集，仍空 → INTEGER_SHARES）",
+    "NAV = 39,000(H Core 19.5×2,000) + 30,000(B1 Core 300×100) + 31,000(现金) = 100,000；券商 100,000",
+    "最小交易额 200；现金缓冲 500",
+    "A 目标 40,000 → H d = 40,000/2,000 − 19.5 = 0.5 → floor 0 → 买不起 1 股 → INTEGER_SHARES；无订单",
+    "B 目标 30,000 → B1 d = 30,000/100 − 300 = 0",
+    "C 目标 30,000 → CASH 30,000（≥ 500，不提升）；CASH 无股数",
+    "计划为空（is_empty = true）；计划后 = 计划前：A 39,000、B 30,000、C 31,000，合计 100,000",
+    "偏离：A |0.39 − 0.40| = 0.010000（恰好 1pp）；B 0；C |0.31 − 0.30| = 0.010000（恰好 1pp）",
+    "原因：A 成员并集 [INTEGER_SHARES]；B []（偏离 0）；C 成员并集为空且偏离 = 1pp（≥ 含等于）→ 取 A、B 成员并集 = [INTEGER_SHARES]（变异 M:PF10-12 把 ≥ 改成 > 会得 []）"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "31000",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": {
+        "A": 40,
+        "B": 30,
+        "C": 30
+      },
+      "weights": {
+        "A": [
+          {
+            "member": 900002001,
+            "percent": 100
+          }
+        ],
+        "B": [
+          {
+            "member": 900002002,
+            "percent": 100
+          }
+        ],
+        "C": [
+          {
+            "member": "CASH",
+            "percent": 100
+          }
+        ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      {
+        "con_id": 900002001,
+        "symbol": "HIGH*",
+        "class": "A",
+        "core": "19.5",
+        "swing": "0",
+        "intraday": "0",
+        "intraday_quota": "0",
+        "swing_cash": "0",
+        "intraday_cash": "0",
+        "stop_anchor": "1900",
+        "swing_entry": null,
+        "broker_avg_cost": "1900"
+      },
+      {
+        "con_id": 900002002,
+        "symbol": "B1*",
+        "class": "B",
+        "core": "300",
+        "swing": "0",
+        "intraday": "0",
+        "intraday_quota": "0",
+        "swing_cash": "0",
+        "intraday_cash": "0",
+        "stop_anchor": "95",
+        "swing_entry": null,
+        "broker_avg_cost": "95"
+      }
+    ],
+    "quotes": {
+      "900002001": {
+        "last": "2000",
+        "bid": null,
+        "ask": null,
+        "last_close": "2000",
+        "last_valid": "2000",
+        "status": "realtime",
+        "stale": false
+      },
+      "900002002": {
+        "last": "100",
+        "bid": null,
+        "ask": null,
+        "last_close": "100",
+        "last_valid": "100",
+        "status": "realtime",
+        "stale": false
+      }
+    },
+    "fees": {
+      "per_order": "0",
+      "per_share": "0"
+    },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "plan": {
+      "is_empty": true,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "0",
+      "items": [],
+      "classes": {
+        "A": {
+          "target_value": "40000",
+          "current_value": "39000",
+          "projected_value": "39000",
+          "projected_deviation_pp": "0.01",
+          "reasons": [
+            "INTEGER_SHARES"
+          ],
+          "unreachable": false
+        },
+        "B": {
+          "target_value": "30000",
+          "current_value": "30000",
+          "projected_value": "30000",
+          "projected_deviation_pp": "0",
+          "reasons": [],
+          "unreachable": false
+        },
+        "C": {
+          "target_value": "30000",
+          "current_value": "31000",
+          "projected_value": "31000",
+          "projected_deviation_pp": "0.01",
+          "reasons": [
+            "INTEGER_SHARES"
+          ],
+          "unreachable": false
+        }
+      },
+      "members": [
+        {
+          "member": 900002001,
+          "class": "A",
+          "member_target": "40000",
+          "non_core_value": "0",
+          "core_target_raw": "40000",
+          "core_target_final": "40000",
+          "current_core": "19.5",
+          "planned_shares": 0,
+          "reasons": [
+            "INTEGER_SHARES"
+          ]
+        },
+        {
+          "member": 900002002,
+          "class": "B",
+          "member_target": "30000",
+          "non_core_value": "0",
+          "core_target_raw": "30000",
+          "core_target_final": "30000",
+          "current_core": "300",
+          "planned_shares": 0,
+          "reasons": []
+        },
+        {
+          "member": "CASH",
+          "class": "C",
+          "member_target": "30000",
+          "planned_shares": 0,
+          "reasons": [],
+          "note_nonempty": false
+        }
+      ]
+    }
+  }
+}

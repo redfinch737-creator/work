@@ -1,0 +1,211 @@
+{
+  "id": "TD-PF-18",
+  "version": 1,
+  "title": "手续费造成现金缺口（07 A4-03，M:PF10-09）：可用现金 495 恰好够买 SPY 1 股 495，加上手续费 1.00 后需求 496 → 缺口 1 > 0 → CASH_INSUFFICIENT",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": {
+    "req": [
+      "PF-10.AC1",
+      "PF-10.AC3",
+      "PF-05.AC3"
+    ],
+    "ex": []
+  },
+  "calculation": [
+    "依据：06 Q-17（计划阶段不缩减买单，现金缺口 > 0 标 CASH_INSUFFICIENT）、PF-10⑥（预估手续费计入现金需求）、Q-04 算例 3（C 只有 CASH）",
+    "与 07 A4-03/A4-04 原数字的差异（Agent4，须 Agent1 确认）：07 写的 NVDA 100 股 @500 使 NAV = 100,495，§4.6 现金缓冲 = max(500, 100,495×0.5%) = 502.4750（不是 500），可用现金 = 995 − 502.475 = 492.525，TD-PF-19 的缺口为 2.475 而不是 0，无法检验'缺口恰好为 0'。为保持 07 的意图与关键数字（缓冲 500、可用 495、SPY 买 1 股 495、NVDA INTEGER_SHARES、CASH 0 → 500、缺口 1 / 0），把 NVDA 价格改为 495.05（100 股 = 49,505），NAV = 100,000",
+    "NAV = 49,500(SPY 100×495) + 49,505(NVDA 100×495.05) + 995(现金) = 100,000；券商 100,000",
+    "最小交易额 200；现金缓冲 500；FakeFeeEstimator 每单 1、每股 0",
+    "A 目标 50,000 → SPY d = 50,000/495 − 100 = 1.010101… → floor 1 → 买 1 = 495（≥ 200），手续费 1",
+    "B 目标 50,000 → NVDA d = 50,000/495.05 − 100 = 0.999899… → floor 0 → 买不起 1 股 → INTEGER_SHARES",
+    "C 目标 0 → CASH 目标 0 < 缓冲 500 → 提升到 500；C 类无其他成员可扣 → C 超出目标 500（Q-04 算例 3）；note 非空",
+    "现金核对（Q-17、PF-10⑥）：可用 = 自由现金 995 + 卖出净额 0 − 缓冲 500 = 495；需求 = 495 + 手续费 1 = 496；缺口 = 496 − 495 = 1 > 0 → 买单股数不变；SPY 原因 [CASH_INSUFFICIENT]（若需求不计手续费：495 − 495 = 0，不会标——变异 M:PF10-09 会漏掉）",
+    "原因：SPY [CASH_INSUFFICIENT]；NVDA [INTEGER_SHARES]；A 类 = [CASH_INSUFFICIENT]；B 类 = [INTEGER_SHARES]",
+    "计划后：A 49,500 + 495 = 49,995；B 49,505；C = 995 − 495 − 1 = 499；合计 99,999（手续费离开组合）",
+    "偏离：A |49,995/99,999 → 0.499955 − 0.5| = 0.000045；B |0.495055 − 0.5| = 0.004945；C |0.004990 − 0| = 0.00499；C 成员并集为空且 < 1pp → []",
+    "total_estimated_fee = 1；CASH 计划后 499（07：计划后 CASH 499）"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "995",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": {
+        "A": 50,
+        "B": 50,
+        "C": 0
+      },
+      "weights": {
+        "A": [
+          {
+            "member": 900001801,
+            "percent": 100
+          }
+        ],
+        "B": [
+          {
+            "member": 900001802,
+            "percent": 100
+          }
+        ],
+        "C": [
+          {
+            "member": "CASH",
+            "percent": 100
+          }
+        ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      {
+        "con_id": 900001801,
+        "symbol": "SPY*",
+        "class": "A",
+        "core": "100",
+        "swing": "0",
+        "intraday": "0",
+        "intraday_quota": "0",
+        "swing_cash": "0",
+        "intraday_cash": "0",
+        "stop_anchor": "480",
+        "swing_entry": null,
+        "broker_avg_cost": "480"
+      },
+      {
+        "con_id": 900001802,
+        "symbol": "NVDA*",
+        "class": "B",
+        "core": "100",
+        "swing": "0",
+        "intraday": "0",
+        "intraday_quota": "0",
+        "swing_cash": "0",
+        "intraday_cash": "0",
+        "stop_anchor": "450",
+        "swing_entry": null,
+        "broker_avg_cost": "450"
+      }
+    ],
+    "quotes": {
+      "900001801": {
+        "last": "495",
+        "bid": null,
+        "ask": null,
+        "last_close": "495",
+        "last_valid": "495",
+        "status": "realtime",
+        "stale": false
+      },
+      "900001802": {
+        "last": "495.05",
+        "bid": null,
+        "ask": null,
+        "last_close": "495.05",
+        "last_valid": "495.05",
+        "status": "realtime",
+        "stale": false
+      }
+    },
+    "fees": {
+      "per_order": "1",
+      "per_share": "0"
+    },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "plan": {
+      "is_empty": false,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "1",
+      "items": [
+        {
+          "sequence": 1,
+          "con_id": 900001801,
+          "class": "A",
+          "side": "BUY",
+          "shares": 1,
+          "reference_price": "495",
+          "estimated_amount": "495",
+          "estimated_fee": "1"
+        }
+      ],
+      "classes": {
+        "A": {
+          "target_value": "50000",
+          "current_value": "49500",
+          "projected_value": "49995",
+          "projected_deviation_pp": "0.000045",
+          "reasons": [
+            "CASH_INSUFFICIENT"
+          ],
+          "unreachable": false
+        },
+        "B": {
+          "target_value": "50000",
+          "current_value": "49505",
+          "projected_value": "49505",
+          "projected_deviation_pp": "0.004945",
+          "reasons": [
+            "INTEGER_SHARES"
+          ],
+          "unreachable": false
+        },
+        "C": {
+          "target_value": "0",
+          "current_value": "995",
+          "projected_value": "499",
+          "projected_deviation_pp": "0.00499",
+          "reasons": [],
+          "unreachable": false
+        }
+      },
+      "members": [
+        {
+          "member": 900001801,
+          "class": "A",
+          "member_target": "50000",
+          "non_core_value": "0",
+          "core_target_raw": "50000",
+          "core_target_final": "50000",
+          "current_core": "100",
+          "planned_shares": 1,
+          "reasons": [
+            "CASH_INSUFFICIENT"
+          ]
+        },
+        {
+          "member": 900001802,
+          "class": "B",
+          "member_target": "50000",
+          "non_core_value": "0",
+          "core_target_raw": "50000",
+          "core_target_final": "50000",
+          "current_core": "100",
+          "planned_shares": 0,
+          "reasons": [
+            "INTEGER_SHARES"
+          ]
+        },
+        {
+          "member": "CASH",
+          "class": "C",
+          "member_target": "500",
+          "planned_shares": 0,
+          "reasons": [],
+          "note_nonempty": true
+        }
+      ]
+    }
+  }
+}

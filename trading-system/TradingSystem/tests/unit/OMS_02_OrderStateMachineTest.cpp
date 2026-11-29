@@ -594,3 +594,52 @@ TEST(Unit_OMS_02, T37_InvalidInputsRejectedAndRecordUnchanged) {
   check(Rec(OrderStatus::Submitted), In(OrderInputKind::Execution));          // 缺 execution
   check(Rec(OrderStatus::Submitted), In(OrderInputKind::BrokerStatus));       // 缺 brokerStatus
 }
+
+// ================================================================ P0 修复轮（07 §2.3，A4-15..A4-17 / D-05）
+TEST(Unit_OMS_02, T38_Row11_CancelRequestedOutsidePreSubmittedOrSubmittedIsIllegal) {
+  // A4-15（M:OMS-15、06 Q-19#5）：第 11 行只列 PreSubmitted / Submitted；PendingSubmit、ApiPending 收到"本系统发出撤单"
+  // 是表外组合 → legal = false、tableRow = 0、状态不变（含告警）
+  TS_OMS_TRACE("§4.4#11 反例（Q-19#5）");
+  for (const auto from : {OrderStatus::PendingSubmit, OrderStatus::ApiPending}) {
+    auto r = Rec(from);
+    const auto t = Apply(r, In(OrderInputKind::CancelRequested));
+    EXPECT_FALSE(t.legal) << ToString(from);
+    EXPECT_EQ(t.tableRow, 0) << ToString(from);
+    EXPECT_EQ(t.to, from) << ToString(from);
+    EXPECT_EQ(r.status, from) << ToString(from);
+    EXPECT_FALSE(Has(t, OrderAction::StartCancelTimer)) << ToString(from);
+    EXPECT_TRUE(Has(t, OrderAction::Alert)) << ToString(from);
+  }
+}
+
+TEST(Unit_OMS_02, T39_Row18_OrderStatusInactiveMarksPlanItemFailed) {
+  // A4-16（M:OMS-18）：工作状态 / PendingCancel / PreCancelled 收到 orderStatus = Inactive → 第 18 行：
+  // 动作含 MarkPlanItemFailed 与 Alert；卖单另含 RestoreProtectiveQty，买单不含
+  TS_OMS_TRACE("§4.4#18（orderStatus = Inactive）");
+  for (const auto from : {OrderStatus::ApiPending, OrderStatus::PendingSubmit, OrderStatus::PreSubmitted, OrderStatus::Submitted,
+                          OrderStatus::PendingCancel, OrderStatus::PreCancelled}) {
+    for (const auto side : {Side::Sell, Side::Buy}) {
+      auto r = Rec(from, side, 100, 30);
+      const auto t = Apply(r, StatusIn(OrderStatus::Inactive));
+      ExpectRow(t, 18, from, OrderStatus::Inactive);
+      EXPECT_TRUE(Has(t, OrderAction::MarkPlanItemFailed)) << ToString(from);
+      EXPECT_TRUE(Has(t, OrderAction::Alert)) << ToString(from);
+      EXPECT_EQ(Has(t, OrderAction::RestoreProtectiveQty), side == Side::Sell) << ToString(from);
+      EXPECT_EQ(r.status, OrderStatus::Inactive);
+    }
+  }
+}
+
+TEST(Unit_OMS_02, T40_PendingCancelCancelledAtCloseIsRow13NotRow22) {
+  // A4-17（M:OMS-01）：第 22 行只适用于工作状态。PendingCancel / PreCancelled 收到 Cancelled，即使 atSessionClose = true，
+  // 也按第 13 行处理（撤单确认）：卖单动作含 RestoreProtectiveQty、UpdatePlanRemaining，不告警
+  TS_OMS_TRACE("§4.4#13,§4.4#22");
+  for (const auto from : {OrderStatus::PendingCancel, OrderStatus::PreCancelled}) {
+    auto r = Rec(from, Side::Sell, 100, 30);
+    const auto t = Apply(r, StatusIn(OrderStatus::Cancelled, /*atClose=*/true));
+    ExpectRow(t, 13, from, OrderStatus::Cancelled);
+    EXPECT_TRUE(Has(t, OrderAction::RestoreProtectiveQty)) << ToString(from);
+    EXPECT_TRUE(Has(t, OrderAction::UpdatePlanRemaining)) << ToString(from);
+    EXPECT_FALSE(Has(t, OrderAction::Alert)) << ToString(from);
+  }
+}

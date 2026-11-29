@@ -739,3 +739,397 @@ EX-PF-06：B 类目标 30,000，TSLA 40% → 12,000，NVDA 60% → 18,000；TSLA
 
 - IBKR 手续费（Fixed：每股 0.005、每单最低 1.00、每单最高 1%）：[Commissions & Fees – Stocks](https://interactivebrokers.com/en/index.php?f=1590&p=stocks1)、[Commissions & Fees](https://www.interactivebrokers.com/commissions)
 - IBKR TWS API 错误码（201、202、203、110、161、10148、399、2102、2109、2137）：[TWS API Message Codes](https://interactivebrokers.github.io/tws-api/message_codes.html)、[Error Codes](https://www.interactivebrokers.com/docs/tws-api/doc/error-handling/error-codes)
+
+---
+---
+
+# 第二轮：测试阶段问题（C-01..C-08、IR-01..IR-07）
+
+> 日期：2026-11-29
+> 问题来源：`TradingSystem/docs/p0-test-plan.md` §4（IR-01..IR-07）、§5（C-01..C-08 与 Fake 行为约定解读）
+> 依据：原始需求、规格书 v1.2.2 → 本轮改为 **v1.2.3**、本文第一轮（Q-01..Q-33）
+> 用途：Agent3 依据本节实现代码与接口；Agent4 依据本节修改测试。**本节与规格书同等效力**；与第一轮冲突时以本节为准（只有一处：Q-16b 算例最后一行的 EX-PF-07 数字，见 C-01）。
+
+## 第二轮总结
+
+- 待澄清 **8 条**：需求变更 2 条（C-01、C-08，已改入规格书 v1.2.3，§10 已加一行）；补充细节 6 条（C-02..C-07）。
+- 接口变更请求 **7 条**：批准 4 条（IR-01、IR-04、IR-05、IR-07）；修改后批准 3 条（IR-02、IR-03、IR-06）；拒绝 0 条。
+- Fake 行为约定：Agent4 的 11 条解读中 **8 条认可、3 条补充或修正**（kBrokerDropAck / kBrokerDropCancelAck 的丢弃范围、kBrokerDelayNext 对后续步的影响、kBrokerReorderNext 的时刻归属），另补 4 条 Agent4 未列出的约定。
+- 本轮之后，`p0-test-plan.md` §7 的 **5 个 SKIP 全部可以解除**；需要同步修改的测试 **30 个**（清单见本节末尾）。
+
+---
+
+## C-01 ★ EX-PF-07 与 PF-06② 的口径矛盾（"当前市值 × Y"还是"再平衡时市值 × Y"）
+
+**问题摘要**：EX-PF-07 写"三类同涨 10%（40,000 → 44,000）→ 盈亏触发器触发"。按 PF-06②"|盈亏| ≥ 该类**当前**市值 × Y%"：A 类盈亏 4,000，阈值 44,000 × 10% = 4,400，4,000 < 4,400 → **不触发**，与 EX-PF-07 矛盾。要么改 EX 的数字，要么把阈值分母改成基准市值。
+
+**Agent2 分析**：
+
+1. **原始需求**："当某一类资产的浮亏/浮盈金额超过**本类资产总市值**的某一比例（比如 10%）时，触发再平衡操作"；"计算盈亏比例的时间起点应以上次再平衡的时间点为准"。原文的"本类资产总市值"没有时间限定，按字面就是该类**现在**的总市值；"上次再平衡"规定的是盈亏的**起点**（从哪一刻开始算盈亏），不是分母。规格书据此写了"当前"并加粗，§4.6 也写"10%（相对该类当前市值）"。
+2. **规格书其他条目全部按"当前市值"写成**，只有 EX-PF-07（以及第一轮 Q-16b 算例最后一行引用它）不一致：
+   - PF-06② 正文"该类**当前**市值 × Y%"、§4.6"相对该类当前市值"；
+   - Q-11"类别**当前市值** ≤ 0 时盈亏触发器不评估"；
+   - `Triggers.h`：`magnitude = |盈亏| ÷ 当前市值`，Q-14 的冷却"再扩大 ≥ Y/2"按这个比值比较；
+   - Agent4 已写好的 `Unit_PF_06.T07`（EX-PF-04 反例）"15,000 ≥ 115,000 × 10% = 11,500"也是当前市值口径。
+3. **改成"基准市值 × Y"会出错**：基准之后有资金流动（手动买卖、他类买卖流入流出 CASH、转入转出）时，基准市值不再代表"这笔钱的本金"，阈值会失真：
+   - 流入：B 类基准 30,000，孟军手动买入 10,000（期间净流入 10,000），之后价格涨 8% → 市值 43,200，盈亏 = 43,200 − 30,000 − 10,000 = 3,200。当前口径：3,200 < 43,200 × 10% = 4,320 → **不触发**（真实涨幅 8% < 10%，正确）。基准口径：3,200 ≥ 30,000 × 10% = 3,000 → **触发**（只涨 8% 就触发，错）。
+   - 流出：B 类基准 30,000，卖出 20,000 转入 CASH（净流入 −20,000），剩下 10,000 跌 20% → 市值 8,000，盈亏 = 8,000 − 30,000 + 20,000 = −2,000。当前口径：2,000 ≥ 800 → **触发**（跌 20%，正确）。基准口径：2,000 < 3,000 → **不触发**（跌 20% 也不报，错）。
+   - 要修正就得把分母改成"基准市值 + 期间净流入"，还要处理它 ≤ 0 的情形——多一个状态、多一组边界，不符合"最简单、最容易预期"。
+4. **当前市值口径的性质**（需要让孟军知道，已写入规格书 PF-06② 公式下）：无资金流动时，命中条件 |V − B| ≥ 0.1 × V 等价于"上涨 ≥ 1/9 ≈ 11.11%"或"下跌 ≥ 1/11 ≈ 9.09%"。涨跌门槛不对称，这是原文"占本类总市值的比例"字面口径的自然结果，不是缺陷。
+
+**Agent1 裁决**：**口径不变——阈值 = 该类当前市值 × Y**（PF-06② 原文、§4.6、Q-11、Q-14、`Triggers.h` 全部维持）。**修改 EX-PF-07 的数字**：三类同涨 **12%**（与 Agent4 已写好的 `Unit_PF_20.T16` 变体一致），并把"同涨 10% 不触发"作为反例写进同一行。第一轮 Q-16b 算例最后一行"EX-PF-07（三类同涨 10%）"按本条改读为"同涨 12%"。
+命中判定用精确整数比较（同 Q-10 的做法）：|盈亏 raw| × 10⁶ ≥ Y raw × 当前市值 raw 即命中，不先算比值再比较；`magnitude` = |盈亏| ÷ 当前市值，四舍五入到 10⁻⁶，只用于事件显示与冷却基准（Q-14）。
+
+**算例**（Y = 10%；基准 40,000 / 30,000 / 30,000，基准时刻 2026-03-02 16:00 ET；期间无资金流动；Target 40/30/30）：
+
+| 情形 | 类 | 当前市值 | 盈亏 | 阈值 = 当前 × 10% | 比值（magnitude，10⁻⁶） | 结果 |
+|---|---|---|---|---|---|---|
+| EX-PF-07（同涨 12%） | A | 44,800 | 4,800 | 4,480 | 4,800 / 44,800 = 0.107142857… → **0.107143** | 命中 |
+| | B | 33,600 | 3,600 | 3,360 | 0.107143 | 命中 |
+| | C | 33,600 | 3,600 | 3,360 | 0.107143 | 命中 |
+| 反例（同涨 10%） | A | 44,000 | 4,000 | 4,400 | 0.090909 | 不命中 |
+| | B、C | 33,000 | 3,000 | 3,300 | 0.090909 | 不命中 |
+| 边界（基准 45,000 涨 1/9） | A | 50,000 | 5,000 | 5,000 | 0.100000 | 命中（≥，含等于） |
+| 边界（基准 44,000 跌 1/11） | A | 40,000 | −4,000 | 4,000 | 0.100000 | 命中（按绝对值） |
+| 边界下方（基准 45,000.0001） | A | 50,000 | 4,999.9999 | 5,000 | 0.099999…→ 0.100000（显示） | **不命中**：比较用精确整数 \|盈亏\| × 10⁶ ≥ Y raw × 当前市值，不用舍入后的比值 |
+
+EX-PF-07 的完整结果（与 `Unit_PF_20.T16` 的 `LoadUp12Percent` 状态一致：SPY 112 × 400 = 44,800；TSLA 40 × 336 = 13,440；NVDA 120 × 168 = 20,160；TLT 300 × 100.8 = 30,240；现金 3,360；净值 112,000）：
+- Actual = 40 / 30 / 30 = Target → 权重偏离不命中；盈亏触发器 (pnl, A)、(pnl, B)、(pnl, C) 命中。
+- 计划：各成员目标 = 当前值（SPY 44,800、TSLA 13,440、NVDA 20,160、TLT 30,240、CASH 3,360 ≥ 缓冲 max(500, 560) = 560），全部 d = 0 → **计划为空**。
+- §4.3 第 4 条：事件 0、日志 1 条（`EmptyPlanBaselineReset`）、基准重置为 **44,800 / 33,600 / 33,600**（raw 448,000,000 / 336,000,000 / 336,000,000），基准时刻 = 本次评估时刻；Q-16b：三个键进入冷却，基准 magnitude = 0.107143，到 2026-03-11 09:30 ET。
+- 下一分钟：盈亏 = 0 → 不命中，不再重置（`resetCount` 仍为 1）。
+反例（TD-PF-08 的状态：SPY 110 × 400 = 44,000 等，净值 110,000）：无任何命中 → 不计算计划、事件 0、日志 0、基准不变（`resetCount` = 0）。
+
+**类型**：**需求变更**（EX-PF-07 的数字与预期；§4.3 第 4 条验收列"同涨 10%"→"同涨 12%"；PF-06② 公式下补一句说明分母，规则本身不变）。已改入规格书 v1.2.3。
+**影响**：EX-PF-07、§4.3 第 4 条、PF-06②（说明句）；头文件无变化（`Triggers.h` 注释已是当前口径）；测试 `Unit_PF_20.T15`（改为反例并解除 SKIP）、`Unit_PF_20.T16`（注释与冷却断言），二者标"需复核"；`Unit_PF_10.T08` 不变。
+**测试数据**：TD-PF-08 **不改**（testdata 只增不改）。它的数值（+10% 后各成员都在目标上）仍是"Planner 对达标组合给空计划"的正确样本（`Unit_PF_10.T08`），并正好用作 C-01 反例（`Unit_PF_20.T15`）。其 title 中"（EX-PF-07）"与 calculation 最后一行"盈亏各 10% 在 PF_20 中验证"按本条理解为"EX-PF-07 的反例"；如需改说明文字，按 TST-07 规则新建 v2 文件，不原地修改（非必需）。
+
+---
+
+## C-02 §4.4 表外例外的命中行号；第 17、18 行"任一非终态"是否含 Created / Unknown
+
+**问题摘要**：Q-19 的几条表外例外应返回 `tableRow` = 0、13 还是别的？Created / Unknown 收到 ApiCancelled（第 17 行字面"任一非终态"包含它们）按哪一行？
+
+**Agent2 分析**：
+- `tableRow` 的用途是追溯"动作来自表中哪一行"。Q-19 中写了"同第 N 行"的例外，动作就是第 N 行的动作，返回 N 最容易核对；没有可借用行的例外返回 0。0 同时用于"非法"，用 `legal` 区分即可（`legal = true` 且 0 = 合法的表外例外；`legal = false` 且 0 = 非法转换）。Agent4 的 `T34`（→ 15）、`T35`（→ 7）已经按这个思路断言。
+- Created = "本地已落盘、尚未发给券商"，券商不可能对它发状态或拒单；Q-19 第 5 条已裁定"Created 收到 orderStatus → 非法"，ApiCancelled / Inactive 也是 orderStatus，应一致处理。第 17、18 行的"任一非终态"应理解为"任一**已发出**的非终态"。
+- Unknown 是"已发出、等查询"，第 17、18 行字面包含它；表内明确列出的行优先于 Q-19 第 4 条（Q-19 只处理"表中未列出的组合"）。离开 Unknown 时必须解除该标的禁令（第 29 行的禁令以"存在 Unknown 订单"为条件）。
+
+**Agent1 裁决**：
+1. **行号规则**：表内行 → 该行号；Q-19 写明"同第 N 行"的例外 → N；其余合法例外 → 0（`legal = true`）；非法转换 → 0（`legal = false`）。
+2. **逐项**（动作按列出顺序；"卖单"条件同第 13 行）：
+
+| 当前状态 | 输入 | 下一状态 | tableRow | legal | 动作 |
+|---|---|---|---|---|---|
+| Created、Unknown、Inactive | 新 execDetails，累计 < 订单量（Q-19#1） | 不变 | **0** | true | BookExecution、Alert |
+| Created、Unknown、Inactive | 新 execDetails，累计 = 订单量（Q-19#1"同第 10 行"） | Filled | **10** | true | BookExecution、MarkPlanItemDone、（Unknown 时）UnblockSymbolAutoOrders、Alert |
+| 任一工作状态 | orderStatus = Cancelled 且 `atSessionClose = false`（Q-19#2"动作同第 13 行"） | Cancelled | **13** | true | RestoreProtectiveQty（卖单）、UpdatePlanRemaining、Alert |
+| PreCancelled | 撤单被拒（Q-19#3） | 券商最新状态 | **15** | true | Log（同第 15 行） |
+| Unknown | orderStatus = ApiCancelled | ApiCancelled | **17** | true | RestoreProtectiveQty（卖单）、UpdatePlanRemaining、UnblockSymbolAutoOrders |
+| Unknown | 券商拒单错误码，或 orderStatus = Inactive | Inactive | **18** | true | Alert、MarkPlanItemFailed、RestoreProtectiveQty（卖单）、UnblockSymbolAutoOrders |
+| Unknown | 其他任一 orderStatus（Q-19#4） | 该状态 | **7** | true | UnblockSymbolAutoOrders；若该状态为 Filled 另加 MarkPlanItemDone；若为 Cancelled 另加 RestoreProtectiveQty（卖单）、UpdatePlanRemaining，且 `atSessionClose = false` 时加 Alert |
+| Created | 任一 orderStatus（含 ApiCancelled、Inactive）或券商拒单错误码（Q-19#5） | 不变 | **0** | **false** | Alert |
+| Created | WarnState / 警告码 | 不变 | 19 | true | 同第 19 行（"任一状态"） |
+
+3. 第 17、18 行的"任一非终态"= **除 Created 外**的非终态（工作状态、PendingCancel、PreCancelled、Unknown）。
+4. 通用规则：任何使订单**离开 Unknown** 的转换都附加 `UnblockSymbolAutoOrders`。
+
+**算例**：
+- 订单 100 股，Unknown，收到 execDetails 50 股 → Unknown、filled 50、row 0、legal、{BookExecution, Alert}；再收到 execDetails 50 股 → Filled、row 10、{BookExecution, MarkPlanItemDone, UnblockSymbolAutoOrders, Alert}。
+- DAY 卖单 Submitted，15:30 ET 收到 Cancelled、本系统未撤 → Cancelled、row 13、{RestoreProtectiveQty, UpdatePlanRemaining, Alert}；同单 16:00:00 收到 → row 22、无 Alert。
+- Unknown 卖单收到 ApiCancelled → ApiCancelled、row 17、含 UnblockSymbolAutoOrders。Created 收到 ApiCancelled → 状态 Created、row 0、legal = false、{Alert}。
+
+**类型**：补充细节（不改规格书 §4.4 原文；本条与 Q-19 一起作为 §4.4 的解释）。
+**影响**：OMS-02、§4.4 第 7、10、13、15、17、18 行；`order/OrderStateMachine.h`（文件头"表外组合一律非法"的注释改为"见 06 Q-19、C-02"；`TransitionResult::tableRow` 注释改为"0 = 表外：legal = true 为 Q-19 例外，legal = false 为非法"）；测试 `Unit_OMS_02.T17、T18、T30、T31、T32、T33`。
+**P3a 留意**（不在 P0 裁决范围）：第 8 行（Unknown 查询两次未找到 → 本地 Cancelled）对卖单是否也要 RestoreProtectiveQty，在 P3a 两步法实现时由 Agent2 复核。
+
+---
+
+## C-03 规范化账本导出中 `source` 列的文本
+
+**问题摘要**：`OrderSource` 没有 `ToString`，导出写来源码字符（`R`）还是英文名（`Rebalance`）？
+
+**Agent2 分析**：`Ledger.h` 文件头已规定"枚举为 ToString 的英文名"，其他列（status = `Filled`、layer = `Core`）都是英文名；来源码字符是 orderRef 的编码（OMS-04），不是枚举名。补一个 `ToString` 即可，无需新规则。
+
+**Agent1 裁决**：写**枚举英文名**，与枚举符号同名：`Auto`、`Rebalance`、`Manual`、`Protective`、`IntradayObligation`。在 `domain/order/OrderTypes.h` 增加 `std::string_view ToString(OrderSource s) noexcept;`。
+
+**算例**：`Unit_NFR_04.T03` 样本的两张订单都是 `OrderSource::Rebalance` → orders 行为 `1001,Rebalance,900000101,BUY,10.0000,10.0000,Filled,0,0` 与 `1002,Rebalance,900000102,SELL,5.0000,0.0000,Submitted,0,0`。
+
+**类型**：补充细节。
+**影响**：NFR-04；`order/OrderTypes.h`（新增 `ToString(OrderSource)`）、`ledger/Ledger.cpp`；测试 `Unit_NFR_04.T03`（去掉 `<source>` 占位，逐字比较）。
+
+---
+
+## C-04 `TradingConfig::mode` 与 `TradingConfig::connection.mode` 重复
+
+**问题摘要**：`ParseConfig` 是否同步写两处？`StartupSequence` / `CheckPreConnect` 以哪个为准？
+
+**Agent2 分析**：配置文件只有一个键 `mode`（`ConfigFields()` 中没有 `connection.mode`），所以"真值"只能有一个。`AccountConnectionConfig::mode` 是为了让 `CheckPreConnect` 等纯函数能独立测试而带上的副本；删掉它会改动多个签名，没有必要。
+
+**Agent1 裁决**：
+1. **唯一真值 = `TradingConfig::mode`**（配置键 `mode`）。
+2. `ParseConfig` / `MigrateConfigText` 解析 `mode` 后**同时写入** `mode` 与 `connection.mode`；`SerializeConfig` 只输出 `mode` 一个键（不输出 `connection.mode`）。
+3. `StartupSequence::Run` 一律按 `config.mode` 分支（Replay 跳过、Live 确认）；调用 `CheckPreConnect` / `VerifyLiveConfirmation` 前先复制 `config.connection` 并把副本的 `mode` 设为 `config.mode`，**不读** `config.connection.mode`。这样即使测试手工构造了两处不一致的 `TradingConfig`，结果也确定。
+4. `CheckPreConnect` 等纯函数照旧只看传入的 `AccountConnectionConfig::mode`。
+
+**算例**：`TradingConfig c; c.mode = Live; c.connection.mode = Paper; c.connection.accountId = "U0000001"; port 7496` → `StartupSequence` 按 Live 处理：要求后 4 位确认，CON-04① 用 Live 校验（`U` 前缀、7496）→ 通过。解析 `mode = live` 的文件 → `c.mode == c.connection.mode == Live`；再序列化 → 文件中只有一行 `mode = live`。
+
+**类型**：补充细节。
+**影响**：ARC-06、CON-04；`config/ConfigCodec.cpp`、`app/StartupSequence.cpp`（`TradingConfig.h` 中 `connection` 字段注释补一句"mode 以 TradingConfig::mode 为准"）；现有测试不需改；建议 Agent4 在 `Int_ARC_08` 增加 1 个"两处不一致时以 `mode` 为准"的测试（可选）。
+
+---
+
+## C-05 §4.3 第 3 条边界：恰好"收盘 − 30 分钟"成立的触发
+
+**问题摘要**：15:30:00 ET（正常收盘日）成立的触发是否推迟？
+
+**Agent2 分析**：全系统时间区间一律半开 `[起点, 终点)`（RTH = [开盘, 收盘)，冷却"时刻 ≥ 开盘即解除"）。"收盘前 30 分钟内"按同一写法就是 `[收盘 − 30 分钟, 收盘)`，起点含在内。评估只发生在 1 分钟 K 线收盘时刻，所以实际效果是：正常日最后一个可发出的评估时刻是 15:29:00，15:30:00 起推迟。
+
+**Agent1 裁决**：**推迟**。判定：`收盘 − 30 分钟 ≤ now < 收盘` → `DeferredToNextOpen`。收盘时刻取交易日历当天的实际收盘（提前收盘日 13:00 → 12:30:00 起推迟）。
+
+**算例**：2026-03-09（EDT）：19:29:00 UTC（15:29）→ Emit；**19:30:00 UTC（15:30）→ DeferredToNextOpen**；19:35 → Deferred。提前收盘日 2026-11-27（EST）：17:29:00 UTC（12:29）→ Emit；**17:30:00 UTC（12:30）→ Deferred**。
+
+**类型**：补充细节。
+**影响**：PF-20 第 3 条、§4.5；`rebalance/TriggerSuppressor.h`（`Decide` 注释写明区间）；测试 `Unit_PF_20.T07`（补两个边界断言）。
+
+---
+
+## C-06 §4.5 d：开盘后启动、无前一日快照时 Intraday 额度如何推算
+
+**问题摘要**：开盘后启动、没有前一日收盘快照，但有券商当前持仓与当日成交时，"当前总持股 − 当日成交"推不出分层的 Intraday 额度（券商总持股不分层）。
+
+**Agent2 分析**：日内**额度**是本地的层划分设定（PF-14，持久化、重启不丢），不是券商数据；券商数据只能用来核对"前一交易日收盘时的总持股是否撑得起这个额度"。所以推算的本质是：用券商数据反推前一日收盘总持股，再检查它是否 ≥ 设定的额度。推不出（缺数据）或撑不起（例如昨天回补失败留下欠股）都当天禁用，最安全。P0–P3 日内层锁定为 0（AS-01），EX-AD-11 在 P4 验收，本条只需定规则。
+
+**Agent1 裁决**（`DetermineIntradayQuota` 的判定顺序）：
+1. `intradayLayerLocked = true` → `Locked`、额度 0、禁用。
+2. 有 `prevCloseIntradayShares` 快照 → `PrevCloseSnapshot`、额度 = 快照、启用（不论是否晚启动）。
+3. 无快照且 `startedAfterOpen = false`（开盘前启动，当日尚无成交）→ 视同 4，`todaysFills` 为空。
+4. 无快照，且 `configuredIntradayShares` 与 `brokerCurrentShares` 都有：前一日收盘总持股 T₀ = 券商当前总持股 − Σ当日买入股数 + Σ当日卖出股数（**全部层**的当日成交都算，`layer` 字段不参与）。T₀ < 0 → `InvalidArgument`；T₀ ≥ 设定的 Intraday 股数 → `InferredFromBrokerAndFills`、额度 = 设定的 Intraday 股数、启用；否则 → `Unavailable`、额度 0、禁用。
+5. 其他（缺设定或缺券商持仓）→ `Unavailable`、额度 0、禁用。
+
+**算例**：设定 Intraday 50；券商当前 100；当日买 20、卖 50 → T₀ = 100 − 20 + 50 = 130 ≥ 50 → 推算成功，额度 50。券商当前 30、当日买 0、卖 0、设定 50 → T₀ = 30 < 50 → 禁用。券商当前 10、当日买 20 → T₀ = −10 → `InvalidArgument`。
+
+**类型**：补充细节（P4 验收；P0 不要求新增测试）。
+**影响**：PF-07、§4.5 d、EX-AD-11（P4）；`portfolio/IntradayQuota.h`（注释写入本规则）；`Unit_PF_07.T05、T06` 不变；Agent4 可选补 1 个推算用例。
+
+---
+
+## C-07 `ts::SpecVersion()` 的值
+
+**问题摘要**：`SpecVersion()` 返回 "1.2.1"，冒烟测试也断言 "1.2.1"，规格书已到 v1.2.2。
+
+**Agent2 分析**：`SpecVersion()` 进入日志与追溯报告（§9 第 4 条"需求版本"列），必须与实际依据的规格书一致；本轮规格书升为 v1.2.3。
+
+**Agent1 裁决**：改为 **"1.2.3"**。规则：规格书每升一次版本号，Agent3 在同一次提交中同步 `BuildInfo.cpp`、`BuildInfo.h` 注释与 `Unit_TST_02.T01`。
+
+**算例**：`ts::SpecVersion() == "1.2.3"`；`trace.py` 读出的规格书版本也是 1.2.3（已用本轮修改后的规格书验证）。
+
+**类型**：补充细节。
+**影响**：TST-02；`common/BuildInfo.h/.cpp`；测试 `Unit_TST_02.T01`（Agent3 原有冒烟测试，由 Agent3 同步修改）。
+
+---
+
+## C-08 PF-20 验收点编号
+
+**问题摘要**：规格书 PF-20 行没有 ①②③，`trace.py` 只算 1 个验收点；Agent4 约定 `PF-20.ACn` = §4.3 第 n 条。
+
+**Agent2 分析**：Agent4 的约定是唯一自然的编号；但只写在测试计划里，`trace.py` 认不出，P0 退出时追溯表会错。最小改法是把编号写进规格书 PF-20 的验收列，让现有 `trace.py` 直接数出 8 个验收点，不需要改脚本。
+
+**Agent1 裁决**：**认可约定**，并写入规格书：PF-20 验收列改为"见 §4.3 各条验收，按条编号：① 第 1 条；…；⑧ 第 8 条（PF-20.ACn = §4.3 第 n 条）"。
+
+**算例**：用 v1.2.3 规格书运行 `trace.py` 的解析函数：PF-20 验收点数 = **8**，阶段 P0（本轮已验证）。`PF-20.AC5`（策略同 bar 去重）由 `Unit_PF_20.T13` 覆盖。
+
+**类型**：**需求变更**（仅验收列编号，不改规则）。已改入规格书 v1.2.3。
+**影响**：PF-20、§9 第 3 条；`scripts/trace.py` 无需改；全部 `Unit_PF_20.*` 的 `ac` 标注保持现状。
+
+---
+
+## IR-01 `FixedFeeEstimator` 与 `fees.*` 配置 —— **批准**
+
+**接口形态**：
+- 位置：`src/core/domain/rebalance/RebalancePlanner.h`（与 `IFeeEstimator` 放在一起，不新建文件；实现放 `RebalancePlanner.cpp` 或新增 `FixedFeeEstimator.cpp`，CMake 已 glob）。
+  ```cpp
+  /// @brief IBKR Pro Fixed（06 Q-18）：fee = min(max(shares × perShare, minPerOrder), shares × price × maxPctOfValue)，
+  ///        各项精确计算，最后一次四舍五入远离零到 10⁻⁴。shares ≤ 0 或 price ≤ 0 时返回 0。@throws NumericError(Overflow)
+  class FixedFeeEstimator final : public IFeeEstimator {
+   public:
+    FixedFeeEstimator(Price perShare, Money minPerOrder, Ratio maxPctOfValue);  // 前置条件：三者 ≥ 0（由配置解析保证）
+    [[nodiscard]] Money Estimate(InstrumentId instrument, Side side, std::int64_t shares, Price price) const override;
+   private:
+    Price perShare_; Money minPerOrder_; Ratio maxPctOfValue_;
+  };
+  ```
+- `TradingConfig`（`config/TradingConfig.h`）新增：
+  ```cpp
+  struct Fees {
+    Price perShare{Price::FromRaw(50)};          ///< 0.005 美元/股（Q-18）
+    Money minPerOrder{Money::FromRaw(10'000)};   ///< 每单最低 1.00
+    Ratio maxPctOfValue{Ratio::FromRaw(10'000)}; ///< 每单最高 = 成交额 1%
+  } fees{};
+  ```
+- `ConfigFields()` 新增（均运行中可改）：`fees.per_share`（`PriceValue`，"0.005"）、`fees.min_per_order`（`MoneyValue`，"1"）、`fees.max_pct_of_value`（`PercentRatio`，"1"），出处 "PF-10⑥（Q-18）"。值 < 0 → `ConfigInvalidValue`。
+**算例**：同 Q-18 表；`Estimate(…, 0 股, …) = 0`。
+**影响测试**：`Unit_PF_10.T31`（解除 SKIP，加 `#include "domain/rebalance/RebalancePlanner.h"`，可加 0 股用例）、`Unit_ARC_07.T49`（启用三行字段断言）。
+
+## IR-02 `TriggerSuppressor::OnEmptyPlan` —— **修改后批准**（签名按 Agent4 提议，补齐校验与语义）
+
+**接口形态**（`domain/rebalance/TriggerSuppressor.h`）：
+```cpp
+/// @brief §4.3 第 4 条 + Q-16b：计划为空时，触发本次计算的各键进入冷却（同 OnEventClosed 的否决冷却）。
+/// @param keys 本次评估中判定为 Emit、因而触发了计划计算的抑制键（不得重复）
+/// @param magnitudesAtTrigger 与 keys 一一对应的本次命中 magnitude（冷却比较基准）
+/// @param at 本次评估时刻；冷却结束 = at 所在交易日（美东 04:00 为界）之后下一个交易日的开盘
+/// @return 失败：InvalidArgument（两向量长度不同、keys 重复）、AlreadyExists（某键已有未处理事件）、CalendarOutOfRange。
+///         失败时状态不变（全部或全不）。keys 为空 → 成功、无变化。
+Status OnEmptyPlan(const std::vector<SuppressionKey>& keys, const std::vector<Ratio>& magnitudesAtTrigger, TimestampUtc at);
+```
+**语义补充**：已有冷却的键被新冷却**覆盖**（基准与结束时刻都换成新的）。冷却解除阈值按命中时 `TriggerHit::kind` 选择（`Decide` 中判定）：ClassPnL → 基准 + Y × 0.5；其他 → 基准 + 2 个百分点；`Cooldown::kind` 字段可删可留，不得作为唯一依据（`OnEventRaised` 不传 kind）。定期触发器的键（类别为空）同样适用。`RebalanceMonitor` 步骤 5a 调用它。
+**算例**：同 Q-16b：10:15 ET `OnEmptyPlan({(wd,A),(wd,C)}, {0.06, 0.06}, 2026-03-10 14:15Z)` → 两键冷却到 2026-03-11 13:30Z；10:16 偏离 0.06 → SuppressedCooldown；偏离 0.08（≥ 0.06 + 0.02）→ Emit。
+**影响测试**：`Unit_PF_20.T14`（解除 SKIP；断言代码已与此签名一致）。
+
+## IR-03 盘中未结算日内现金 —— **修改后批准**
+
+**接口形态**：
+1. `domain/portfolio/Position.h` 的 `InstrumentPosition` 在 `intradayCash` 后增加：
+   ```cpp
+   Money intradayUnsettledCash{};  ///< 当日 Intraday 层成交的现金净额（卖出 +、买入 −），收盘结算前不计入任何类别（PF-07、EX-PF-02）；可为负，但 intradayCash + intradayUnsettledCash ≥ 0
+   ```
+2. `ApplySellFill(p, Layer::Intraday, …)`：所得进入 `intradayUnsettledCash`（**不**进 `intradayCash`）。Swing 卖出照旧进 `swingCash`。
+3. `ApplyBuyFill(p, Layer::Intraday, …)`：可用 = `intradayCash + intradayUnsettledCash`；不足 → 现有的"层现金不足"错误；足够 → 从 `intradayUnsettledCash` 扣（可变负）。
+4. 新增 `void SettleIntradayCash(InstrumentPosition& p);`：`intradayCash += intradayUnsettledCash; intradayUnsettledCash = 0;`（@throws NumericError）。调用时点 = 交易日切换（美东 04:00，§4.5 h），由 P4 的日内模块调用；P0 只提供函数。
+5. `ValuePortfolio`：自由现金 = 账户现金 − Σ(swingCash + intradayCash + **intradayUnsettledCash**) − 在途买单占用；`intradayUnsettledCash` 不进 `classContribution`、不进 `nonCoreValue`；总净值（PF-08⑤）公式不变（账户现金本来就含它）。
+6. 账本：`positions` 节在 `intraday_cash` 之后增加列 `intraday_unsettled_cash`（`FixedMoney`），`LedgerColumns()` 同步（现在加，避免 P1b SQLite 表结构以后迁移）。
+**算例**（TD-PF-13）：TSLA 额度 50 @300 盘中全部卖出 → `intraday` 0、`intradayQuota` 50、`intradayUnsettledCash` 15,000；账户现金 45,000 → 自由现金 = 45,000 − 15,000 = 30,000；类别 A 40,000 / B 15,000 + 50 × 300 = 30,000 / C 30,000 → Actual 40/30/30，计划为空。随后回补 50 股 @298 → 未结算 15,000 − 14,900 = 100；04:00 结算 → `intradayCash` 100、未结算 0。
+**影响测试**：`Unit_PF_07.T04`、`Unit_PF_10.T13`（解除 SKIP）；`tests/support/TdPf.cpp` 读取 `positions[].intraday_unsettled_cash`（缺省 0）；`Unit_ARC_05.T23`、`Unit_NFR_04.T02、T03、T06`（新列）。
+
+## IR-04 错误码类别与动作枚举 —— **批准**
+
+**接口形态**（`domain/broker/IbErrorCodes.h`，新值**追加在末尾**，不改已有值的顺序）：
+- `IbErrorCategory` 增加 `CancelReject`（撤单被拒）、`OrderWarning`（订单警告）。
+- `IbErrorAction` 增加 `OrderInactiveAndAlert`（201/203/110：订单 → Inactive、告警，§4.4 第 18 行）、`UseLatestBrokerStatusLogOnly`（161/10148/10147：以券商最新状态为准、只记录，第 15 行）、`WarnFlagAndAlert`（399/2102/2109/2137：加警告标记、告警，第 19 行）。
+- 码表：201/203/110 → {OrderReject, OrderInactiveAndAlert}；161/10148/10147 → {CancelReject, UseLatestBrokerStatusLogOnly}；399/2102/2109/2137 → {OrderWarning, WarnFlagAndAlert}；202 → {InfoOnly, LogOnly}（不变）。文件头"待澄清 Q-20"改为"06 Q-20、IR-04"。
+**影响测试**：`Unit_ARC_07.T18..T27`（启用注释中的精确断言；T25..T27 补同样的 category / action 断言）。
+
+## IR-05 `VerifyManifestText` 纯函数 —— **批准**（由 Agent4 实现，属测试支撑代码）
+
+**接口形态**（`tests/support/TestData.h`）：
+```cpp
+/// @brief TST-07 校验的纯函数版本。manifest 每行 "<64 位小写十六进制>  <相对路径>"；readFile 读取相对路径的内容。
+/// @return 失败：ParseError（清单格式错误）、InvalidArgument（摘要不一致或文件读不到，message 列出全部不一致的路径）
+Status VerifyManifestText(std::string_view manifest, const std::function<Result<std::string>(std::string_view)>& readFile);
+```
+`VerifyTestDataManifest()` 改为读 `MANIFEST.sha256` 后调用它（清单不存在时仍按原规则成功并提示）。
+**影响测试**：`Unit_TST_07.T04`（改为：reader 对 `TD-PF/td-pf-01-regular.json` 返回篡改副本 → 断言 `InvalidArgument` 且 message 含该路径；对原样内容 → 成功）。
+
+## IR-06 `StopPriceFromAnchor` 最小价位参数 —— **修改后批准**（确认缺省推断，补错误码）
+
+**接口形态**（`domain/portfolio/Position.h`）：
+```cpp
+/// @brief 止损价 = 锚点 × (1 − Z) 的精确值，一次向上取整到最小价位（06 Q-08）。
+/// @param minTick 合约主数据的最小价位；缺省 = 按精确值推断：≥ 1 美元 → 0.01，< 1 美元 → 0.0001
+/// @return 失败：NotFound（无锚点）、InvalidArgument（stopLossPct < 0 或 ≥ 1；minTick ≤ 0）
+Result<Price> StopPriceFromAnchor(const InstrumentPosition& p, Ratio stopLossPct, std::optional<Price> minTick = std::nullopt);
+```
+推断用**精确值**与 1 比较（不先舍入）。
+**算例**：Q-08 全部算例不变；补边界：锚点 1.0526、Z 5% → 精确值 0.99997 < 1 → 价位 0.0001 → 向上取 → **1.0000**；锚点 233.3333、`minTick = 0.05` → 221.666635 → **221.70**。
+**影响测试**：`Unit_PF_08.T01、T06` 不需改（两参数调用走缺省）；Agent4 可选补 1 个显式 `minTick` 用例。
+
+## IR-07 内置日历复制到 testdata —— **批准**（流程）
+
+**做法**：Agent3 交付正式内置日历 `src/core/domain/calendar/data/nyse-calendar.csv` 时，同一提交中把它原样复制为 `testdata/TD-CAL-01/nyse-calendar.builtin.v1.csv`（以后每次更新内置日历新增 vN，不覆盖），在 `TD-CAL-01/README.md` 登记来源与对应的 src 文件 SHA-256，并重新生成 MANIFEST；`scripts/static_checks.py` 增加 `calendar-copy` 检查：最新 vN 与 src 文件逐字节相同，否则失败（保证测试核对的就是实际内置的那份）。Agent4 新增 `Unit_ARC_03.T25_BuiltinCalendarMatchesTdCal01EveryDay`（逐日与 TD-CAL-01 v2 比较，ARC-03.AC1）。测试仍不得读 src/（TST-02③）。
+**影响测试**：新增 1 个（届时）；现有测试不变。
+
+---
+
+## Fake 行为约定（p0-test-plan.md §5 末尾）的确认
+
+| # | Agent4 的解读 | 结论 | 说明 / 补充 |
+|---|---|---|---|
+| 1 | FakeBroker 默认握手与 `t_ms = 0` 的脚本步在下一次 `AdvanceBy(0)` 时发出 | **认可** | 回调都经 FakeClock 定时器发出，`Connect()` / `StartScript()` 内部不同步回调监听器（避免重入）。加载了脚本时不做默认握手，握手由脚本提供 |
+| 2 | `kBrokerDuplicateExec` 把下一条 execDetails 连发两次 | **认可** | 两次内容完全相同（同 execId、同时刻）；中间不插其他回调 |
+| 3 | `kBrokerReorderNext` 交换脚本中接下来两条回调 | **认可并补充** | **时刻不变、内容互换**：原第 k 步的时刻发出第 k+1 步的内容，反之亦然。剩余不足 2 步时不生效、不消耗 `Hit` |
+| 4 | `kBrokerInjectError` 在下一条回调前插入 `error(errorCode)` | **认可并补充** | 与下一条回调同一虚拟时刻、紧挨在它之前；`error.id` = 下一条回调的 orderId，没有则 −1 |
+| 5 | `kBrokerDelayNext` 把下一条回调推迟 `delay` | **修正** | 下一条及**其后全部**脚本步一起推迟 `delay`（保持原有先后顺序，不因延迟产生乱序；乱序只由 #3 产生）。`Unit_TST_08.T09` 的断言（999 ms 时无任何回调）正依赖这一点 |
+| 6 | `kBrokerDropAck` / `kBrokerDropCancelAck` 丢弃 placeOrder / cancelOrder 之后的 orderStatus | **修正（扩大范围）** | `kBrokerDropAck`：丢弃锚定在该次 `PlaceOrder` 上、属于该 orderId 的**全部**回调（orderStatus、openOrder、execDetails、commissionReport、error）——EX-OD-05 / 第 6 行是"10 秒无任何回报"。`kBrokerDropCancelAck`：丢弃锚定在该次 `CancelOrder` 上、该 orderId 的 orderStatus、openOrder、error（含 202）；**execDetails 不丢**（撤单途中的真实成交，第 14 行）。每次 Place / Cancel 调用最多消耗一次 `Hit`。查询类请求（RequestOpenOrders / RequestExecutions）的应答不受影响 |
+| 7 | `FailNextConnect` 的 `error(502)` 在 `AdvanceBy(0)` 时送达 | **认可** | `Connect` 同步返回 IoError，`IsConnected()` = false；这次失败的调用**也记入** `Requests()`（kind = Connect） |
+| 8 | `FakeStorage` 在 `kStorageLocked` 下写入返回 IoError | **认可** | 内容不变、`WriteCount()` 不增加；读取不受影响（P0 无专用错误码，EX-ST-02 在 P3a 再细化） |
+| 9 | `FakeClock::MonotonicNanos()` = 虚拟毫秒 × 10⁶ | **认可并写明** | = `NowUtc()` 的 epoch 毫秒数 × 10⁶（不是"自构造起"），保证确定性 |
+| 10 | `FakeFeeEstimator::Estimate` = 每单金额 + 每股金额 × 股数 | **认可并补充** | shares ≤ 0 → 0（与 `FixedFeeEstimator` 一致） |
+| 11 | `FakeTradingCalendar::FirstDate/LastDate` = 已设定的最早 / 最晚日期 | **认可并补充** | 未设定任何日期时两者为 `CivilDate{}`，所有查询返回 CalendarOutOfRange；[First, Last] 内未设定的日期 = 休市 |
+
+另补 Agent4 未列出、但测试已依赖的约定：
+- `kBrokerDisconnectAfterPlace`：`PlaceOrder` 照常返回成功并记录请求，下一次 `AdvanceBy(0)` 时回调 `connectionClosed`，`IsConnected()` = false（`Unit_TST_08.T10`）。
+- 直接注入的 `Emit*()` 同步回调监听器，不经时钟、不受任何故障注入点影响。
+- `FaultSpec::remainingHits < 0` 一直注入，`HitCount` 照常计数（`Unit_TST_09.T03`）。
+- 同一虚拟时刻到期的多个定时器按到期时刻、再按登记顺序触发（与 ARC-04 的"同时刻按脚本顺序"一致）。
+
+建议 Agent4 在 `Fault_TST_09.T01` 补一行 `EXPECT_EQ(counter.executions, 0)`（约定 #6），可选。
+
+---
+
+## 第二轮汇总表
+
+| 编号 | 结论一句话 | 类型 / 决定 |
+|---|---|---|
+| C-01 ★ | 盈亏阈值分母维持"当前类别市值"（原文"本类资产总市值"，且有资金流动时基准口径会误报 / 漏报）；EX-PF-07 改为同涨 12%（4,800 ≥ 4,480），同涨 10% 作为不触发的反例 | 需求变更 |
+| C-02 | 表外例外的 tableRow = 所借用的行号（10 / 13 / 15 / 7），无可借用行为 0（legal 区分）；第 17、18 行不含 Created、含 Unknown，离开 Unknown 一律解除禁令 | 补充细节 |
+| C-03 | 账本 source 列写枚举英文名（Rebalance 等），新增 `ToString(OrderSource)` | 补充细节 |
+| C-04 | 唯一真值 = `TradingConfig::mode`；解析时两处同写；StartupSequence 只看 `config.mode` | 补充细节 |
+| C-05 | 区间 [收盘 − 30 分钟, 收盘)：15:30:00（提前收盘日 12:30:00）起推迟 | 补充细节 |
+| C-06 | 推算 = 券商当前总持股 − 当日买入 + 当日卖出 ≥ 设定的 Intraday 股数时用设定值，否则当天禁用（P4 验收） | 补充细节 |
+| C-07 | `SpecVersion()` 改为 "1.2.3"，以后随规格书版本同步 | 补充细节 |
+| C-08 | 认可 PF-20.ACn = §4.3 第 n 条，并把 ①..⑧ 写进规格书 PF-20 验收列（trace.py 数出 8 个） | 需求变更 |
+| IR-01 | `FixedFeeEstimator(Price, Money, Ratio)` 放 RebalancePlanner.h；`TradingConfig::fees` 三字段与 `fees.*` 三键 | 批准 |
+| IR-02 | `OnEmptyPlan(keys, magnitudesAtTrigger, at)`，补长度 / 重复 / 未处理事件校验、全部或全不、覆盖旧冷却 | 修改后批准 |
+| IR-03 | `InstrumentPosition::intradayUnsettledCash`；Intraday 卖出进它、买入从它扣；`SettleIntradayCash`；自由现金扣除；账本加列 | 修改后批准 |
+| IR-04 | 类别加 CancelReject / OrderWarning，动作加 3 个，追加在枚举末尾 | 批准 |
+| IR-05 | `VerifyManifestText(manifest, readFile)`（tests/support，Agent4 实现） | 批准 |
+| IR-06 | `StopPriceFromAnchor(p, Z, std::optional<Price> minTick = nullopt)`，缺省按精确值推断；补 InvalidArgument | 修改后批准 |
+| IR-07 | 内置日历原样复制为 TD-CAL-01 的新版本文件 + static_checks 逐字节核对 + 新增逐日核对测试 | 批准（流程） |
+
+合计：C 8 条（需求变更 2、补充细节 6）；IR 7 条（批准 4、修改后批准 3、拒绝 0）。规格书升为 **v1.2.3**。
+
+## Agent3 实现时需要同步修改的测试清单（共 30 个，由 Agent4 修改；★ = 需复核）
+
+| # | 测试 | 改什么 | 依据 |
+|---|---|---|---|
+| 1 | `Unit_PF_20.T15` ★ | 去掉 SKIP；改名为 `T15_ExPf07TenPercentRiseDoesNotTrigger`，用 TD-PF-08（+10%）+ 基准 40,000/30,000/30,000：断言 `resetCount == 0`、`EmptyPlanBaselineReset` 0 条、`ProposalsPublished() == 0`；Trace 的 ex 仍为 EX-PF-07（反例） | C-01 |
+| 2 | `Unit_PF_20.T16` ★ | 注释"EX-PF-07 变体"改为"EX-PF-07（v1.2.3）"；补断言：`InCooldown({"pnl", A/B/C}, t + 1 分钟)` 为真（Q-16b） | C-01、IR-02 |
+| 3 | `Unit_PF_20.T14` | 去掉 SKIP，启用注释中的代码 | IR-02 |
+| 4 | `Unit_PF_20.T07` | 补边界：`Utc(2026,3,9,19,30)` → DeferredToNextOpen；`Utc(2026,11,27,17,30)` → DeferredToNextOpen | C-05 |
+| 5 | `Unit_PF_10.T31` | 去掉 SKIP，启用算例表，加 include；可加 0 股 → 0 | IR-01 |
+| 6 | `Unit_PF_10.T13` | 去掉 SKIP | IR-03 |
+| 7 | `Unit_PF_07.T04` | 去掉 SKIP | IR-03 |
+| 8 | `Unit_ARC_07.T49` | 启用 `TradingConfig{}.fees.*` 三行断言 | IR-01 |
+| 9–18 | `Unit_ARC_07.T18`..`T27`（10 个） | 启用注释中的 category / action 精确断言；T22、T23、T25、T26、T27 按 IR-04 码表补写同样断言 | IR-04 |
+| 19 | `Unit_ARC_05.T23` | positions 列表在 `intraday_cash` 后加 `intraday_unsettled_cash` | IR-03 |
+| 20 | `Unit_NFR_04.T02` | positions 表头加 `intraday_unsettled_cash` | IR-03 |
+| 21 | `Unit_NFR_04.T03` | 去掉 `<source>` 占位，期望 `Rebalance`；positions 两行在 intraday_cash 后加 `0.0000` | C-03、IR-03 |
+| 22 | `Unit_NFR_04.T06` | 空账本导出文本的 positions 表头加新列 | IR-03 |
+| 23 | `Unit_OMS_02.T17` | 增加：Unknown → row 17 且含 `UnblockSymbolAutoOrders`；Created → row 0、legal = false、状态不变；删掉"待澄清 C-02"注释 | C-02 |
+| 24 | `Unit_OMS_02.T18` | 增加：Unknown + 201 → row 18 且含 Unblock；Created + 201 → row 0、legal = false | C-02 |
+| 25 | `Unit_OMS_02.T30` | 补 `tableRow == 0` | C-02 |
+| 26 | `Unit_OMS_02.T31` | 补 `tableRow == 10`、含 `MarkPlanItemDone`、`UnblockSymbolAutoOrders`、`Alert` | C-02 |
+| 27 | `Unit_OMS_02.T32` | 补 `tableRow == 0`、`legal == true` | C-02 |
+| 28 | `Unit_OMS_02.T33` | 补 `tableRow == 13` | C-02 |
+| 29 | `Unit_TST_02.T01` | 期望 `"1.2.3"`（Agent3 的冒烟测试，Agent3 改） | C-07 |
+| 30 | `Unit_TST_07.T04` | 改用 `VerifyManifestText` + 篡改 reader，断言 InvalidArgument 与路径 | IR-05 |
+
+另：`tests/support/TdPf.cpp` 读取 `intraday_unsettled_cash`（IR-03，支撑代码，不计入测试数）。
+可选（不计入 30）：`Int_ARC_08` 新增"mode 两处不一致以 `TradingConfig::mode` 为准"（C-04）；`Unit_PF_07` 新增 §4.5 d 推算用例（C-06）；`Unit_PF_08` 新增显式 `minTick` 用例（IR-06）；`Fault_TST_09.T01` 补 `executions == 0`（Fake 约定 #6）；`Unit_ARC_05.T24` 补新列类型 FixedMoney。
+**不需要改**：`Unit_PF_10.T08`（TD-PF-08 仍是空计划样本）、`Unit_PF_06.*`（已是当前市值口径）、`Unit_PF_08.T01、T06`（IR-06 缺省参数）、`Unit_OMS_02.T34、T35、T36`（已与 C-02 一致）、`Unit_TST_08.*`（已与 Fake 约定一致）。
+
+## 可以解除 SKIP 的测试（5 个，即 p0-test-plan.md §7 全部）
+
+| 测试 | 解除条件 |
+|---|---|
+| `Unit_PF_07.T04_IntradayUnsettledCashExcludedFromAllClasses` | Agent3 落实 IR-03 + TdPf.cpp 读新字段 |
+| `Unit_PF_10.T13_TdPf13IntradaySoldPlanEmpty` | 同上 |
+| `Unit_PF_10.T31_FixedFeeEstimatorMatchesQ18Table` | Agent3 落实 IR-01 |
+| `Unit_PF_20.T14_EmptyPlanEntersCooldownPerQ16b` | Agent3 落实 IR-02 |
+| `Unit_PF_20.T15_ExPf07ThreeClassesUp10PercentExactNumbers` | 现在即可（按 C-01 改写为反例，不依赖新接口） |
+
+## 给 Agent3 / Agent4 的后续动作（第二轮）
+
+- **Agent3**：按 IR-01/02/03/04/06 改头文件与实现；`OrderTypes.h` 加 `ToString(OrderSource)`（C-03）；`ConfigCodec` / `StartupSequence` 按 C-04；`TriggerSuppressor::Decide` 按 C-05；`OrderStateMachine` 按 C-02；`IntradayQuota` 按 C-06；`BuildInfo` 改 "1.2.3" 并改 `Unit_TST_02.T01`（C-07）；Fake 按上表 11 + 4 条约定实现；交付正式日历时执行 IR-07。头文件中"待澄清 Q-xx / C-xx"字样改为"06 Q-xx / C-xx"。
+- **Agent4**：按上面 30 个测试的清单修改；实现 IR-05；`Unit_PF_20.T15、T16` 标"需复核"（§9 第 6 条）；`p0-test-plan.md` §5 / §7 标为"已裁决（06 第二轮）"。

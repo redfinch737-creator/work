@@ -42,11 +42,11 @@
 
 | 样本文件 | 场景 | 状态 |
 |---|---|---|
-| td-pf-17-multi-round-negative-deduction.json | 07 §1.4 算例 A（多轮负值扣减） | 待第二人复核 |
-| td-pf-18-fee-causes-cash-gap.json | 手续费造成缺口 1 | 待第二人复核 |
-| td-pf-19-cash-gap-exactly-zero.json | 缺口恰好 0 | 待第二人复核 |
-| td-pf-20-deviation-exactly-1pp.json | 偏离恰好 1 个百分点 | 待第二人复核 |
-| td-pf-21-all-classes-down.json | 三类同跌 | 待第二人复核 |
+| td-pf-17-multi-round-negative-deduction.json | 07 §1.4 算例 A（多轮负值扣减） | 已复核，一致（Agent5，2026-11-29，SHA-256 前 12 位 b632f989f0ab；见 docs/p0-reverification-report.md §6） |
+| td-pf-18-fee-causes-cash-gap.json | 手续费造成缺口 1 | 已复核，一致（Agent5，2026-11-29，SHA-256 前 12 位 d33b24487ce0；见 docs/p0-reverification-report.md §6） |
+| td-pf-19-cash-gap-exactly-zero.json | 缺口恰好 0 | 已复核，一致（Agent5，2026-11-29，SHA-256 前 12 位 fcf2612b2e1c；见 docs/p0-reverification-report.md §6） |
+| td-pf-20-deviation-exactly-1pp.json | 偏离恰好 1 个百分点 | 已复核，一致（Agent5，2026-11-29，SHA-256 前 12 位 51aae896bdbe；见 docs/p0-reverification-report.md §6） |
+| td-pf-21-all-classes-down.json | 三类同跌 | 已复核，一致（Agent5，2026-11-29，SHA-256 前 12 位 290b6a295f5c；见 docs/p0-reverification-report.md §6） |
 
 Agent4 给复核人的说明：
 

@@ -29,14 +29,18 @@ MUTANTS = [
   ("PF10-07", "PF-10", P, "  if (totalBuyGross > available) {", "  if (totalBuyGross >= available) {", "现金缺口 > 改为 ≥"),
   ("PF10-08", "PF-10", P, "val.freeCash + totalSellNet - plan.cashBuffer;", "val.freeCash + totalSellNet;", "可用现金不扣现金缓冲"),
   ("PF10-09", "PF-10", P, "        totalBuyGross += amount + fee;", "        totalBuyGross += amount;", "买入现金需求不含手续费（PF-10⑥）"),
-  ("PF10-10", "PF-10", P, "        w.canAbsorb = false;\n", "", "已取 0 的成员仍参与吸收超出额"),
+  # PF10-10：原文在 07 §1.4 新实现中不存在。按 07 §2.3"Z_k 成员仍留在 A_k 中"重新定义为 3 个变体（沿用 Agent4 run17.py 的定义，
+  # Agent5 复验时逐字核对过与新代码匹配）；统计时 PF10-10 计 1 个原变异，3 个变体全部被杀死才算杀死。
+  ("PF10-10a", "PF-10", P, "          w->canAbsorb = false;\n          newZero = true;", "          newZero = false;", "（复验重定义 a）后几轮变负的成员不退出承担集合（S = A₀）"),
+  ("PF10-10b", "PF-10", P, "        } else if (w->weight > Ratio{}) {\n          poolWeight", "        }\n        if (w->weight > Ratio{} && !(w->detail.coreTargetRaw.IsNegative())) {\n          poolWeight", "（复验重定义 b）后几轮被取 0 的成员（raw ≥ 0）仍计入承担权重 W_k"),
+  ("PF10-10c", "PF-10", P, "        } else if (w->weight > Ratio{}) {\n          poolWeight", "        }\n        if (w->weight > Ratio{}) {\n          poolWeight", "（复验重定义 c）全部被取 0 的成员（含 Z₀）仍计入承担权重 W_k"),
   ("PF10-11", "PF-10", P, "totalSell - totalBuy - plan.totalEstimatedFee;", "totalSell - totalBuy;", "计划后 CASH 不扣手续费"),
   ("PF10-12", "PF-10", P, "s.projectedDeviationPp >= config_.reasonRequiredDeviationPp", "s.projectedDeviationPp > config_.reasonRequiredDeviationPp", "原因兜底阈值 ≥1pp 改为 >1pp"),
-  ("PF10-13", "PF-10", P, "      if (w.detail.coreTargetRaw.IsNegative()) AddReason(w.detail.reasons, PlanReason::LAYER_OVERWEIGHT);", "", "不标 LAYER_OVERWEIGHT"),
+  ("PF10-13", "PF-10", P, "      if (!w.canAbsorb) AddReason(w.detail.reasons, PlanReason::LAYER_OVERWEIGHT);", "", "不标 LAYER_OVERWEIGHT（复验：原文随 07 §1.4 改写更新）"),
   ("PF10-14", "PF-10", P, "        if (w.frozen) continue;  // §4.2", "        if (false) continue;  // §4.2", "冻结标的仍生成买单"),
-  ("PF10-15", "PF-10", P, "        plan.classes[cls].unreachable = true;", "        (void)0;", "不标该类无法达标"),
+  ("PF10-15", "PF-10", P, "      plan.classes[cls].unreachable = true;", "      (void)0;", "不标该类无法达标（复验：原文缩进随改写更新）"),
   ("PF10-16", "PF-10", P, "      if (s.reasons.empty()) s.reasons.push_back(PlanReason::INTEGER_SHARES);", "", "去掉 INTEGER_SHARES 兜底"),
-  ("PF10-17", "PF-10", P, "w.weight.raw(), poolWeight.raw()));", "w.weight.raw(), Ratio::kScale));", "扣减不按剩余成员权重归一"),
+  ("PF10-17", "PF-10", P, "MulDiv(deficit, w->weight.raw(), poolWeight))", "MulDiv(deficit, w->weight.raw(), Ratio::kScale))", "扣减不按剩余成员权重归一（复验：原文随改写更新）"),
   ("PF10-18", "PF-10", P, "      if (w.frozen) AddReason(w.detail.reasons, PlanReason::FROZEN_SYMBOL);", "", "不标 FROZEN_SYMBOL"),
   ("PF10-19", "PF-10", IA, "const Money take = want <= out[i].target ? want : out[i].target;", "const Money take = want;", "Q-04 缓冲扣减不封底（成员目标可为负）"),
   ("PF10-20", "PF-10", IA, "  if (cashIndex && out[*cashIndex].target < cashBuffer) {", "  if (false) {", "CASH 目标不提升到现金缓冲"),
@@ -144,4 +148,19 @@ MUTANTS = [
   ("CON-09", "CON-04", AM, "account.substr(0, 2) == \"DU\";", "account.substr(0, 1) == \"D\";", "DU 前缀判定放宽为 D"),
   ("CON-10", "CON-04", BG, "Status AccountVerifiedBroker::PlaceOrder(const OrderRequest& order) { return verified_ ? inner_.PlaceOrder(order) : NotVerified(); }", "Status AccountVerifiedBroker::PlaceOrder(const OrderRequest& order) { return inner_.PlaceOrder(order); }", "校验前放行 PlaceOrder"),
   ("CON-11", "CON-04", AM, "  if (config.accountId.empty()) return MakeError(ErrorCode::InvalidArgument, \"CON-04①: account id is empty\");", "", "空账户号不拒绝"),
+]
+
+
+# ---------------- 复验（2026-11-29）新增：针对 07 §1.4 PF-10③ 新算法（承担集合 + 一次取整）的变异
+MUTANTS_NEW = [
+  ("PF10N-01", "PF-10③新", P, "MulDiv(deficit, w->weight.raw(), poolWeight))", "MulDiv(deficit, w->weight.raw(), poolWeight, RoundingMode::Floor))", "最终扣减额向下取整（应四舍五入远离零）"),
+  ("PF10N-02", "PF-10③新", P, "MulDiv(deficit, w->weight.raw(), poolWeight))", "MulDiv(deficit, w->weight.raw(), poolWeight, RoundingMode::Ceil))", "最终扣减额向上取整（应四舍五入远离零）"),
+  ("PF10N-03", "PF-10③新", P, "deficit, w->weight.raw()) < 0) {", "deficit, w->weight.raw()) <= 0) {", "xᵢ = 0 的成员也被取 0（应 xᵢ ≥ 0 留在承担集合）"),
+  ("PF10N-04", "PF-10③新", P, "          deficit = int128::CheckedSub(deficit, w->detail.coreTargetRaw.raw());", "          if (w->detail.coreTargetRaw.IsNegative()) deficit = int128::CheckedSub(deficit, w->detail.coreTargetRaw.raw());", "D_k 只计 raw < 0 的成员（后几轮取 0 的成员的正 raw 不抵减）"),
+  ("PF10N-05", "PF-10③新", P, "      w.canAbsorb = !w.detail.coreTargetRaw.IsNegative();", "      w.canAbsorb = w.detail.coreTargetRaw > Money{};", "Z₀ 含 raw = 0 的成员（应只含 raw < 0）"),
+  ("PF10N-06", "PF-10③新", P, "CompareProducts(w->detail.coreTargetRaw.raw(), poolWeight, deficit, w->weight.raw()) < 0", "CompareProducts(w->detail.coreTargetRaw.raw(), w->weight.raw(), deficit, poolWeight) < 0", "负值判定的交叉相乘写反（rawᵢ·wᵢ 对 D·W）"),
+  ("PF10N-07", "PF-10③新", P, "    if (std::all_of(members.begin(), members.end(), [](const Work* w) { return w->canAbsorb; })) continue;", "    if (false) continue;", "去掉\"Z₀ 为空不扣减\"的提前结束"),
+  ("PF10N-08", "PF-10③新", P, "      if (!w->canAbsorb) w->detail.coreTargetFinal = Money{};", "      (void)0;", "被取 0 的成员 final 不置 0（保留 raw）"),
+  ("PF10N-09", "PF-10③新", P, "      if (!newZero) break;  // S = A_k", "      break;  // S = A_k", "发现新负值后不重算 D_k / W_k（用第 0 轮的 D、W 扣减）"),
+  ("PF10N-10", "PF-10③新", P, "MulDiv(deficit, w->weight.raw(), poolWeight))", "MulDiv(deficit, int128::MulDiv(w->weight.raw(), Ratio::kScale, poolWeight), Ratio::kScale))", "先把 wᵢ ÷ W 取整到 10⁻⁶ 再乘 D（两次取整，违反通用约定 2）"),
 ]

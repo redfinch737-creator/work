@@ -40,6 +40,40 @@ def sort_reasons(rs):
     return sorted(set(rs), key=ORDER.index)
 
 
+def pf10_3_rule_07(ms):
+    """PF-10③ 按 07 §1.4（Agent1 裁决）：先用精确有理数迭代确定承担集合 S，最后一次取整。
+    ms：同一类的全部非 CASH 成员（含 core_target_raw、w）。就地写 core_target_final；返回该类是否 unreachable。
+    本函数按 07 文字独立编写，没有参考被测代码。"""
+    n = len(ms)
+    raw = [m["core_target_raw"] for m in ms]
+    Z = {i for i in range(n) if raw[i] < 0}
+    for i in range(n):
+        ms[i]["core_target_final"] = raw[i]
+    if not Z:
+        return False
+    while True:
+        A = [i for i in range(n) if i not in Z and ms[i]["w"] > 0]
+        W = sum((ms[i]["w"] for i in A), F(0))
+        if W == 0:
+            for i in Z:
+                ms[i]["core_target_final"] = F(0)
+            return True
+        Dk = -sum((raw[j] for j in Z), F(0))
+        neg = {i for i in A if raw[i] - Dk * ms[i]["w"] / W < 0}
+        if not neg:
+            break
+        Z |= neg
+    for i in A:
+        ms[i]["core_target_final"] = raw[i] - m4(Dk * ms[i]["w"] / W)
+        assert ms[i]["core_target_final"] >= 0, "07 §1.4 第 4 步：final 应 ≥ 0"
+    for i in Z:
+        ms[i]["core_target_final"] = F(0)
+    return False
+
+
+RULE = "07"   # "07"（默认，07 §1.4 新规则）或 "old"（首次验收时的每轮取整读法）；命令行 --old 切换
+
+
 def compute(doc):
     inp = doc["input"]
     cfg = inp.get("config_overrides") or {}
@@ -136,20 +170,25 @@ def compute(doc):
         m["absorb"] = True
     for c in CLASSES:
         ms = [m for m in members if m["class"] == c and m["member"] != "CASH"]
-        while True:
-            excess = F(0)
-            for m in ms:
-                if m["core_target_final"] < 0:
-                    excess += -m["core_target_final"]; m["core_target_final"] = F(0); m["absorb"] = False
-            if excess == 0:
-                break
-            pool = [m for m in ms if m["absorb"] and m["w"] > 0]
-            pw = sum(m["w"] for m in pool)
-            if pw == 0:
+        if RULE == "old":
+            # 旧读法（首次验收时的复核器）：每轮取整、直接改 final
+            while True:
+                excess = F(0)
+                for m in ms:
+                    if m["core_target_final"] < 0:
+                        excess += -m["core_target_final"]; m["core_target_final"] = F(0); m["absorb"] = False
+                if excess == 0:
+                    break
+                pool = [m for m in ms if m["absorb"] and m["w"] > 0]
+                pw = sum(m["w"] for m in pool)
+                if pw == 0:
+                    classes[c]["unreachable"] = True
+                    break
+                for m in pool:
+                    m["core_target_final"] -= m4(excess * m["w"] / pw)
+        else:
+            if pf10_3_rule_07(ms):
                 classes[c]["unreachable"] = True
-                break
-            for m in pool:
-                m["core_target_final"] -= m4(excess * m["w"] / pw)
     # ---- ④⑤⑥
     items = []
     for m in members:
@@ -295,9 +334,28 @@ def compare(doc, got):
     return diffs
 
 
-def main(d):
+def count_fields(doc):
+    """比较的字段数（与 compare 的比较范围一致）。"""
+    exp = doc["expected"]
+    if isinstance(exp["result"], dict):
+        return 1
+    n = 0
+    for v in exp.get("valuation", {}).values():
+        n += len(v) if isinstance(v, dict) else 1
+    ep = exp["plan"]
+    n += sum(1 for k in ["is_empty", "net_liquidation", "min_trade_amount", "cash_buffer", "total_estimated_fee"] if k in ep)
+    n += sum(len(i) for i in ep.get("items", []))
+    n += sum(len(c) for c in ep.get("classes", {}).values())
+    n += sum(len([k for k in m if k not in ("member", "note")]) for m in ep.get("members", []))
+    return n
+
+
+def main(d, only=None):
     ok = bad = 0
+    total_fields = 0
     for f in sorted(glob.glob(os.path.join(d, "*.json"))):
+        if only and not any(os.path.basename(f).startswith(o) for o in only):
+            continue
         doc = json.load(open(f, encoding="utf-8"))
         if doc["expected"].get("_status"):
             print(f"SKIP-DRAFT {os.path.basename(f)}: {doc['expected']['_status'][:40]}")
@@ -306,14 +364,19 @@ def main(d):
             continue
         got = compute(doc)
         diffs = compare(doc, got)
-        nfield = 0
-        print(("OK  " if not diffs else "DIFF") + f" {os.path.basename(f)}")
+        nfield = count_fields(doc)
+        total_fields += nfield
+        print(("OK  " if not diffs else "DIFF") + f" {os.path.basename(f)}  ({nfield} 个字段)")
         for x in diffs:
             print("     ", x)
         if diffs: bad += 1
         else: ok += 1
-    print(f"一致 {ok}，不一致 {bad}")
+    print(f"规则 {RULE}：一致 {ok}，不一致 {bad}，比较字段 {total_fields}")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    # 用法：python3 -I tdpf_recalc.py [--old] <TD-PF 目录> [文件名前缀 ...]
+    args = sys.argv[1:]
+    if args and args[0] == "--old":
+        RULE = "old"; args = args[1:]
+    main(args[0], args[1:])

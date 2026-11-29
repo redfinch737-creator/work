@@ -1,0 +1,86 @@
+OK   td-pf-01-regular.json  (99 个字段)
+OK   td-pf-02-one-share.json  (51 个字段)
+OK   td-pf-03-high-price-brka.json  (51 个字段)
+OK   td-pf-04-zero-cash-with-fees.json  (75 个字段)
+OK   td-pf-05-empty-class.json  (67 个字段)
+OK   td-pf-06-core-insufficient.json  (59 个字段)
+SKIP-DRAFT td-pf-07-core-target-negative.json: DRAFT —— 只含规格书 EX-PF-06 明确给出的结论；其余字段（A 类
+    复核值（供参考）： ['members 数量: 样本 2 vs 复核 4', 'member 顺序: 样本 900000102 vs 复核 900000101', 'member 顺序: 样本 900000103 vs 复核 900000102']
+OK   td-pf-07-core-target-negative.v2.json  (59 个字段)
+OK   td-pf-08-all-classes-up.json  (59 个字段)
+OK   td-pf-09-target-0-0-100.json  (75 个字段)
+OK   td-pf-10-fractional-shares.json  (59 个字段)
+OK   td-pf-11-frozen-symbol.json  (75 个字段)
+OK   td-pf-12-swing-sold-layer-cash.json  (51 个字段)
+OK   td-pf-13-intraday-quota-sold.json  (51 个字段)
+OK   td-pf-14-net-liq-deviation.json  (1 个字段)
+OK   td-pf-15-cash-insufficient.json  (52 个字段)
+OK   td-pf-16-cash-buffer-raise.json  (76 个字段)
+OK   td-pf-17-multi-round-negative-deduction.json  (92 个字段)
+OK   td-pf-18-fee-causes-cash-gap.json  (52 个字段)
+OK   td-pf-19-cash-gap-exactly-zero.json  (52 个字段)
+OK   td-pf-20-deviation-exactly-1pp.json  (44 个字段)
+OK   td-pf-21-all-classes-down.json  (60 个字段)
+规则 07：一致 21，不一致 0，比较字段 1260
+
+== 旧规则（--old）对照
+OK   td-pf-01-regular.json  (99 个字段)
+OK   td-pf-02-one-share.json  (51 个字段)
+OK   td-pf-03-high-price-brka.json  (51 个字段)
+OK   td-pf-04-zero-cash-with-fees.json  (75 个字段)
+OK   td-pf-05-empty-class.json  (67 个字段)
+OK   td-pf-06-core-insufficient.json  (59 个字段)
+SKIP-DRAFT td-pf-07-core-target-negative.json: DRAFT —— 只含规格书 EX-PF-06 明确给出的结论；其余字段（A 类
+    复核值（供参考）： ['members 数量: 样本 2 vs 复核 4', 'member 顺序: 样本 900000102 vs 复核 900000101', 'member 顺序: 样本 900000103 vs 复核 900000102']
+OK   td-pf-07-core-target-negative.v2.json  (59 个字段)
+OK   td-pf-08-all-classes-up.json  (59 个字段)
+OK   td-pf-09-target-0-0-100.json  (75 个字段)
+OK   td-pf-10-fractional-shares.json  (59 个字段)
+OK   td-pf-11-frozen-symbol.json  (75 个字段)
+OK   td-pf-12-swing-sold-layer-cash.json  (51 个字段)
+OK   td-pf-13-intraday-quota-sold.json  (51 个字段)
+OK   td-pf-14-net-liq-deviation.json  (1 个字段)
+OK   td-pf-15-cash-insufficient.json  (52 个字段)
+OK   td-pf-16-cash-buffer-raise.json  (76 个字段)
+DIFF td-pf-17-multi-round-negative-deduction.json  (92 个字段)
+      item#1.shares: 样本 100 vs 复核 99
+      item#1.estimated_amount: 样本 8250 vs 复核 16335/2
+      item#2.shares: 样本 100 vs 复核 99
+      item#2.estimated_amount: 样本 8250 vs 复核 16335/2
+      classes.B.projected_value: 样本 30000 vs 复核 29835
+      classes.B.projected_deviation_pp: 样本 0 vs 复核 33/20000
+      classes.C.projected_value: 样本 30000 vs 复核 30165
+      classes.C.projected_deviation_pp: 样本 0 vs 复核 33/20000
+      member 900001704.core_target_final: 样本 8250 vs 复核 82499999/10000
+      member 900001704.planned_shares: 样本 100 vs 复核 99
+      member 900001705.core_target_final: 样本 8250 vs 复核 82499999/10000
+      member 900001705.planned_shares: 样本 100 vs 复核 99
+OK   td-pf-18-fee-causes-cash-gap.json  (52 个字段)
+OK   td-pf-19-cash-gap-exactly-zero.json  (52 个字段)
+OK   td-pf-20-deviation-exactly-1pp.json  (44 个字段)
+OK   td-pf-21-all-classes-down.json  (60 个字段)
+规则 old：一致 20，不一致 1，比较字段 1260
+
+== 自检（扰动）
+td-pf-01-regular.json 比较字段数 99 扰动 26 检出 26
+td-pf-02-one-share.json 比较字段数 51 扰动 11 检出 11
+td-pf-03-high-price-brka.json 比较字段数 51 扰动 11 检出 11
+td-pf-04-zero-cash-with-fees.json 比较字段数 75 扰动 16 检出 16
+td-pf-05-empty-class.json 比较字段数 67 扰动 16 检出 16
+td-pf-06-core-insufficient.json 比较字段数 59 扰动 16 检出 16
+td-pf-07-core-target-negative.v2.json 比较字段数 59 扰动 16 检出 16
+td-pf-08-all-classes-up.json 比较字段数 59 扰动 21 检出 21
+td-pf-09-target-0-0-100.json 比较字段数 75 扰动 16 检出 16
+td-pf-10-fractional-shares.json 比较字段数 59 扰动 11 检出 11
+td-pf-11-frozen-symbol.json 比较字段数 75 扰动 21 检出 21
+td-pf-12-swing-sold-layer-cash.json 比较字段数 51 扰动 11 检出 11
+td-pf-13-intraday-quota-sold.json 比较字段数 51 扰动 11 检出 11
+td-pf-14-net-liq-deviation.json 比较字段数 1 扰动 0 检出 0
+td-pf-15-cash-insufficient.json 比较字段数 52 扰动 11 检出 11
+td-pf-16-cash-buffer-raise.json 比较字段数 76 扰动 21 检出 21
+td-pf-17-multi-round-negative-deduction.json 比较字段数 92 扰动 31 检出 31
+td-pf-18-fee-causes-cash-gap.json 比较字段数 52 扰动 11 检出 11
+td-pf-19-cash-gap-exactly-zero.json 比较字段数 52 扰动 11 检出 11
+td-pf-20-deviation-exactly-1pp.json 比较字段数 44 扰动 11 检出 11
+td-pf-21-all-classes-down.json 比较字段数 60 扰动 21 检出 21
+合计比较字段 1260 扰动 320 检出 320

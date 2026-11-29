@@ -1,8 +1,8 @@
 import json, sys, glob, os, copy
-sys.path.insert(0, '/tmp/a5-tools')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # 与 tdpf_recalc.py 同目录
 import tdpf_recalc as t
 d = sys.argv[1]
-total = 0; detected = 0
+total = 0; detected = 0; allprobes = 0
 for f in sorted(glob.glob(os.path.join(d, "*.json"))):
     doc = json.load(open(f, encoding="utf-8"))
     if doc["expected"].get("_status"): continue
@@ -30,5 +30,6 @@ for f in sorted(glob.glob(os.path.join(d, "*.json"))):
                     except Exception: continue
                     d2 = copy.deepcopy(doc); d2["expected"]["plan"]["members"][m_i][k] = str(x + t.F(1, 10000))
                     probes += 1; caught += bool(t.compare(d2, got))
+    allprobes += probes; detected += caught
     print(os.path.basename(f), "比较字段数", n, "扰动", probes, "检出", caught)
-print("合计比较字段", total)
+print("合计比较字段", total, "扰动", allprobes, "检出", detected)

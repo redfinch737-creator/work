@@ -1,0 +1,19 @@
+OK   td-pf-01-regular.json
+OK   td-pf-02-one-share.json
+OK   td-pf-03-high-price-brka.json
+OK   td-pf-04-zero-cash-with-fees.json
+OK   td-pf-05-empty-class.json
+OK   td-pf-06-core-insufficient.json
+SKIP-DRAFT td-pf-07-core-target-negative.json: DRAFT —— 只含规格书 EX-PF-06 明确给出的结论；其余字段（A 类
+    复核值（供参考）： ['members 数量: 样本 2 vs 复核 4', 'member 顺序: 样本 900000102 vs 复核 900000101', 'member 顺序: 样本 900000103 vs 复核 900000102']
+OK   td-pf-07-core-target-negative.v2.json
+OK   td-pf-08-all-classes-up.json
+OK   td-pf-09-target-0-0-100.json
+OK   td-pf-10-fractional-shares.json
+OK   td-pf-11-frozen-symbol.json
+OK   td-pf-12-swing-sold-layer-cash.json
+OK   td-pf-13-intraday-quota-sold.json
+OK   td-pf-14-net-liq-deviation.json
+OK   td-pf-15-cash-insufficient.json
+OK   td-pf-16-cash-buffer-raise.json
+一致 16，不一致 0

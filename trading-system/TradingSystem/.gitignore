@@ -33,7 +33,7 @@ recordings/
 # ---- 配置文件（可能含账户号；ACC-04）。testdata 中的虚构样本除外 ----
 *.tscfg
 !testdata/**/*.tscfg
-config/
+/config/
 *.secret
 *.dpapi
 .env

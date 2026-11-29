@@ -251,7 +251,7 @@ TEST(Unit_ARC_07, T48_UnknownKeyAndBadValueRejected) {
 
 TEST(Unit_ARC_07, T49_FeeConfigKeysPerQ18) {
   // Q-18：新增 fees.per_share = 0.005、fees.min_per_order = 1.00、fees.max_pct_of_value = 1（%），均运行中可改。
-  // ConfigFields 是数据表，本测试可编译；TradingConfig 对应字段缺失（IR-01），字段默认值断言以注释保留。
+  // 06 IR-01：TradingConfig::fees 三个字段与 fees.* 三个键。
   Trace({.req = "ARC-07,PF-10", .rule = "§4.6", .type = 'U'});
   const struct { const char* key; const char* text; } fees[] = {
       {"fees.per_share", "0.005"}, {"fees.min_per_order", "1"}, {"fees.max_pct_of_value", "1"}};
@@ -261,8 +261,7 @@ TEST(Unit_ARC_07, T49_FeeConfigKeysPerQ18) {
     EXPECT_EQ(info->defaultText, f.text) << f.key;
     EXPECT_TRUE(info->runtimeModifiable) << f.key;
   }
-  // IR-01 落实后：
-  // EXPECT_EQ(TradingConfig{}.fees.perShare, PxRaw(50));          // 0.005
-  // EXPECT_EQ(TradingConfig{}.fees.minPerOrder, Usd(1));
-  // EXPECT_EQ(TradingConfig{}.fees.maxPctOfValue, Pp(1));
+  EXPECT_EQ(TradingConfig{}.fees.perShare, PxRaw(50));  // 0.005
+  EXPECT_EQ(TradingConfig{}.fees.minPerOrder, Usd(1));
+  EXPECT_EQ(TradingConfig{}.fees.maxPctOfValue, Pp(1));
 }

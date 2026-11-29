@@ -1,13 +1,12 @@
 #include "domain/marketdata/MarketDataLineAllocator.h"
 
-#include "domain/common/Stub.h"
 
 namespace ts {
 
-// P0 骨架（DAT-12 在 P1b 实现）
+// 06 Q-25：DAT-12 推迟到 P1b（同一优先级内的分配顺序届时裁决）。P0 只保留接口：Allocate 返回空分配，ReduceBudget 返回 NotImplemented。
 MarketDataLineAllocator::MarketDataLineAllocator(int budget) : budget_(budget) {}
 LineAllocation MarketDataLineAllocator::Allocate(const std::vector<LineRequest>& /*requests*/) const { return {}; }
-Status MarketDataLineAllocator::ReduceBudget(int /*newBudget*/) { TS_NOT_IMPLEMENTED(); }
+Status MarketDataLineAllocator::ReduceBudget(int /*newBudget*/) { return NotImplementedError("MarketDataLineAllocator::ReduceBudget (DAT-12, P1b)"); }
 int MarketDataLineAllocator::Budget() const noexcept { return budget_; }
 
 }  // namespace ts

@@ -47,7 +47,7 @@ struct TriggerContext {
 struct TriggerHit {
   std::string triggerId;              ///< 触发器实例 ID（抑制键的一部分，PF-20 第 1 条）
   TriggerKind kind{TriggerKind::WeightDeviation};
-  std::optional<AssetClass> assetClass;  ///< 命中的类别；定期触发器为整体（空），见待澄清 Q-12
+  std::optional<AssetClass> assetClass;  ///< 命中的类别；定期触发器为整体（空，06 Q-12）
   Ratio magnitude{};                  ///< 偏离：|Actual − 目标|（百分点，Ratio）；盈亏：|盈亏| ÷ 当前市值；定期：0
   Money pnl{};                        ///< 仅 ClassPnL：带符号盈亏
   std::string description;            ///< 事件详情中显示的原因（EVT-02、EVT-08①）
@@ -80,7 +80,8 @@ class WeightDeviationTrigger final : public IRebalanceTrigger {
   bool enabled_;
 };
 
-/// @brief PF-06② 类别盈亏：|盈亏| ≥ 当前市值 × Y 时命中（≥）。当前市值 ≤ 0 的类别处理见待澄清 Q-11。
+/// @brief PF-06② 类别盈亏：|盈亏| ≥ 当前市值 × Y 时命中（≥）。当前市值 ≤ 0 的类别不评估（06 Q-11）。
+///        判定用精确整数比较 |盈亏 raw| × 10⁶ ≥ Y raw × 当前市值 raw；magnitude = |盈亏| ÷ 当前市值（四舍五入到 10⁻⁶），只用于显示与冷却基准（06 C-01）。
 /// @req PF-06②, PF-06.AC2（9.99% / 10.00% → 不触发 / 触发）, PF-06.AC3 @ex EX-PF-03, EX-PF-04, EX-PF-07
 class ClassPnLTrigger final : public IRebalanceTrigger {
  public:
@@ -100,7 +101,8 @@ class ClassPnLTrigger final : public IRebalanceTrigger {
 enum class PeriodicInterval : std::uint8_t { Monthly, Quarterly };
 
 /// @brief PF-06③ 定期：每月 / 每季度第一个交易日（当天休市顺延到下一交易日）的 evalTime（默认 10:00 ET）起，
-///        第一次评估命中一次；同一期内不再命中。程序在该时刻之后才启动时的处理见待澄清 Q-12。
+///        第一次评估命中一次；同一期内不再命中。06 Q-12：在 RTH 内、时刻 ≥ 本期评估时刻、本期尚未命中的第一次评估命中一次
+///        （晚启动在本期内补评估，跨期不补）；需要 TriggerContext::calendar。
 /// @req PF-06③, PF-06.AC4（季度首日为节假日时顺延）, §4.5 i @ex EX-TM-03
 class PeriodicTrigger final : public IRebalanceTrigger {
  public:

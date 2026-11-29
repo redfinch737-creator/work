@@ -284,7 +284,7 @@ TEST(Unit_OMS_02, T16_Row16_CancelTimeoutToUnknown) {
 }
 
 TEST(Unit_OMS_02, T17_Row17_ApiCancelledFromNonTerminal) {
-  // 只测工作状态与撤单中状态；Created / Unknown 与第 7 行、Q-19 第 5 条的关系待澄清 C-02
+  // 06 C-02：第 17 行"任一非终态" = 除 Created 外的非终态（含 Unknown，离开 Unknown 附加 UnblockSymbolAutoOrders）
   TS_OMS_TRACE("§4.4#17");
   for (const auto from : {OrderStatus::ApiPending, OrderStatus::PendingSubmit, OrderStatus::PreSubmitted, OrderStatus::Submitted,
                           OrderStatus::PendingCancel, OrderStatus::PreCancelled}) {
@@ -293,6 +293,22 @@ TEST(Unit_OMS_02, T17_Row17_ApiCancelledFromNonTerminal) {
     ExpectRow(t, 17, from, OrderStatus::ApiCancelled);
     EXPECT_TRUE(Has(t, OrderAction::RestoreProtectiveQty));
     EXPECT_TRUE(Has(t, OrderAction::UpdatePlanRemaining));
+  }
+  {
+    auto r = Rec(OrderStatus::Unknown, Side::Sell);
+    const auto t = Apply(r, StatusIn(OrderStatus::ApiCancelled));
+    ExpectRow(t, 17, OrderStatus::Unknown, OrderStatus::ApiCancelled);
+    EXPECT_TRUE(Has(t, OrderAction::UnblockSymbolAutoOrders));
+    EXPECT_TRUE(Has(t, OrderAction::RestoreProtectiveQty));
+  }
+  {
+    auto r = Rec(OrderStatus::Created, Side::Sell);
+    const auto t = Apply(r, StatusIn(OrderStatus::ApiCancelled));
+    EXPECT_EQ(t.tableRow, 0);
+    EXPECT_FALSE(t.legal);
+    EXPECT_EQ(t.to, OrderStatus::Created);
+    EXPECT_EQ(r.status, OrderStatus::Created);
+    EXPECT_TRUE(Has(t, OrderAction::Alert));
   }
 }
 
@@ -312,6 +328,23 @@ TEST(Unit_OMS_02, T18_Row18_BrokerRejectOrInactive) {
   const auto t = Apply(r, StatusIn(OrderStatus::Inactive));
   ExpectRow(t, 18, OrderStatus::Submitted, OrderStatus::Inactive);
   EXPECT_TRUE(Has(t, OrderAction::Alert));
+  // 06 C-02：Unknown 收到拒单 → 第 18 行并解除禁令；Created 收到拒单 → 非法（行号 0、状态不变）
+  OrderInput rej = In(OrderInputKind::BrokerReject);
+  rej.errorCode = 201;
+  {
+    auto u = Rec(OrderStatus::Unknown, Side::Sell);
+    const auto tu = Apply(u, rej);
+    ExpectRow(tu, 18, OrderStatus::Unknown, OrderStatus::Inactive);
+    EXPECT_TRUE(Has(tu, OrderAction::UnblockSymbolAutoOrders));
+    EXPECT_TRUE(Has(tu, OrderAction::MarkPlanItemFailed));
+  }
+  {
+    auto c = Rec(OrderStatus::Created);
+    const auto tc = Apply(c, rej);
+    EXPECT_EQ(tc.tableRow, 0);
+    EXPECT_FALSE(tc.legal);
+    EXPECT_EQ(c.status, OrderStatus::Created);
+  }
 }
 
 TEST(Unit_OMS_02, T19_Row19_WarningAddsFlagInAnyState) {
@@ -450,10 +483,11 @@ TEST(Unit_OMS_02, T29_Row29_NoNewAutoOrderWhileSymbolHasUnknownOrder) {
 
 // ---------------------------------------------------------------- Q-19 表外组合（各 1 个测试）
 TEST(Unit_OMS_02, T30_Q19_FillInUnknownIsBookedWithAlert) {
-  // Q-19 第 1 条：成交永不丢——Unknown 期间收到 execDetails 50 股（订单 100）→ 记账 + 告警，仍 Unknown。命中行号待澄清 C-02
+  // Q-19 第 1 条：成交永不丢——Unknown 期间收到 execDetails 50 股（订单 100）→ 记账 + 告警，仍 Unknown（06 C-02：行号 0）
   TS_OMS_TRACE("§4.4 表外（Q-19#1）");
   auto r = Rec(OrderStatus::Unknown);
   const auto t = Apply(r, ExecIn(Exec("E1", 50)));
+  EXPECT_EQ(t.tableRow, 0);
   EXPECT_TRUE(t.legal);
   EXPECT_EQ(t.to, OrderStatus::Unknown);
   EXPECT_TRUE(Has(t, OrderAction::BookExecution));
@@ -465,15 +499,21 @@ TEST(Unit_OMS_02, T31_Q19_FillCompletingUnknownOrderGoesFilled) {
   TS_OMS_TRACE("§4.4 表外（Q-19#1）");
   auto r = Rec(OrderStatus::Unknown);
   const auto t = Apply(r, ExecIn(Exec("E1", 100)));
+  EXPECT_EQ(t.tableRow, 10);  // 06 C-02："同第 10 行"
   EXPECT_TRUE(t.legal);
   EXPECT_EQ(t.to, OrderStatus::Filled);
   EXPECT_TRUE(Has(t, OrderAction::BookExecution));
+  EXPECT_TRUE(Has(t, OrderAction::MarkPlanItemDone));
+  EXPECT_TRUE(Has(t, OrderAction::UnblockSymbolAutoOrders));
+  EXPECT_TRUE(Has(t, OrderAction::Alert));
 }
 
 TEST(Unit_OMS_02, T32_Q19_FillInCreatedIsBookedWithAlert) {
   TS_OMS_TRACE("§4.4 表外（Q-19#1）");
   auto r = Rec(OrderStatus::Created);
   const auto t = Apply(r, ExecIn(Exec("E1", 10)));
+  EXPECT_EQ(t.tableRow, 0);  // 06 C-02：合法的表外例外
+  EXPECT_TRUE(t.legal);
   EXPECT_TRUE(Has(t, OrderAction::BookExecution));
   EXPECT_TRUE(Has(t, OrderAction::Alert));
   EXPECT_EQ(r.filledQty, Shares(10));
@@ -485,6 +525,7 @@ TEST(Unit_OMS_02, T33_Q19_BrokerInitiatedCancelOutsideCloseAlerts) {
   TS_OMS_TRACE("§4.4 表外（Q-19#2）");
   auto r = Rec(OrderStatus::Submitted, Side::Sell);
   const auto t = Apply(r, StatusIn(OrderStatus::Cancelled, /*atClose=*/false));
+  EXPECT_EQ(t.tableRow, 13);  // 06 C-02："动作同第 13 行"
   EXPECT_TRUE(t.legal);
   EXPECT_EQ(t.to, OrderStatus::Cancelled);
   EXPECT_TRUE(Has(t, OrderAction::Alert));

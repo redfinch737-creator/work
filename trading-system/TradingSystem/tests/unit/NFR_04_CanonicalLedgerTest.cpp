@@ -122,7 +122,7 @@ TEST(Unit_NFR_04, T02_ExportHasFourSectionsHeadersAndLfOnly) {
   EXPECT_EQ(lines[4], "#section fills");
   EXPECT_EQ(lines[5], "order_id,fill_seq,exec_id,time_utc,instrument,side,qty,price,commission,layer");
   EXPECT_EQ(lines[8], "#section positions");
-  EXPECT_EQ(lines[9], "instrument,class,core,swing,intraday,intraday_quota,swing_cash,intraday_cash,stop_anchor,swing_entry");
+  EXPECT_EQ(lines[9], "instrument,class,core,swing,intraday,intraday_quota,swing_cash,intraday_cash,intraday_unsettled_cash,stop_anchor,swing_entry");  // 06 IR-03
   EXPECT_EQ(lines[12], "#section cash");
   EXPECT_EQ(lines[13], "account_cash,pending_buy_reservation,borrowed");
 }
@@ -133,20 +133,16 @@ TEST(Unit_NFR_04, T03_ExportRowsSortedAndFormatted) {
   ASSERT_TRUE(text.ok()) << text.error().message;
   const auto lines = Lines(text.value());
   ASSERT_EQ(lines.size(), 15u);
-  // orders：按 order_id 升序；source 列的文本形式待澄清 C-03，此处不比较
-  auto o1 = Cells(lines[2]);
-  auto o2 = Cells(lines[3]);
-  ASSERT_EQ(o1.size(), 9u);
-  ASSERT_EQ(o2.size(), 9u);
-  o1[1] = o2[1] = "<source>";
-  EXPECT_EQ(o1, (std::vector<std::string>{"1001", "<source>", "900000101", "BUY", "10.0000", "10.0000", "Filled", "0", "0"}));
-  EXPECT_EQ(o2, (std::vector<std::string>{"1002", "<source>", "900000102", "SELL", "5.0000", "0.0000", "Submitted", "0", "0"}));
+  // orders：按 order_id 升序；source 列 = 枚举英文名（06 C-03），逐字比较
+  EXPECT_EQ(lines[2], "1001,Rebalance,900000101,BUY,10.0000,10.0000,Filled,0,0");
+  EXPECT_EQ(lines[3], "1002,Rebalance,900000102,SELL,5.0000,0.0000,Submitted,0,0");
+  EXPECT_EQ(Cells(lines[2]).size(), 9u);
   // fills：按 (order_id, fill_seq) 升序；可空字段为空串
   EXPECT_EQ(lines[6], "1001,1,E1,2026-03-09T15:00:00.000Z,900000101,BUY,4.0000,400.0000,1.0000,Core");
   EXPECT_EQ(lines[7], "1001,2,E2,2026-03-09T15:00:01.000Z,900000101,BUY,6.0000,400.5000,,Core");
   // positions：按 conId 升序
-  EXPECT_EQ(lines[10], "900000101,A,10.5432,0.0000,0.0000,0.0000,0.0000,0.0000,400.3000,");
-  EXPECT_EQ(lines[11], "900000102,B,40.0000,60.0000,0.0000,0.0000,18000.0000,0.0000,233.3333,300.0000");
+  EXPECT_EQ(lines[10], "900000101,A,10.5432,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,400.3000,");  // 06 IR-03：intraday_unsettled_cash
+  EXPECT_EQ(lines[11], "900000102,B,40.0000,60.0000,0.0000,0.0000,18000.0000,0.0000,0.0000,233.3333,300.0000");
   EXPECT_EQ(lines[14], "5000.0000,0.0000,0.0000");
 }
 
@@ -190,6 +186,7 @@ TEST(Unit_NFR_04, T06_EmptyLedgerExportsHeadersAndCashRow) {
   EXPECT_EQ(r.value(),
             "#section orders\norder_id,source,instrument,side,total_qty,filled_qty,status,warning,pending_verification\n"
             "#section fills\norder_id,fill_seq,exec_id,time_utc,instrument,side,qty,price,commission,layer\n"
-            "#section positions\ninstrument,class,core,swing,intraday,intraday_quota,swing_cash,intraday_cash,stop_anchor,swing_entry\n"
+            "#section positions\ninstrument,class,core,swing,intraday,intraday_quota,swing_cash,intraday_cash,intraday_unsettled_cash,"
+            "stop_anchor,swing_entry\n"
             "#section cash\naccount_cash,pending_buy_reservation,borrowed\n0.0000,0.0000,0.0000\n");
 }

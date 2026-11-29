@@ -16,8 +16,10 @@
 /// 另：PF-08⑤ 本地净值与券商净值偏差 > 0.5% 时**不生成计划**；冻结标的不出现在任何买入计划中（§4.2 第 13 行）；
 ///     过期价格标的不生成订单（PF-08④）。
 ///
-/// 未定事项（不在此擅自决定，见 p0-worklist 待澄清）：Q-03（目标为 0 的类别的 Swing/Intraday）、Q-05（类内分配残差）、
-/// Q-07（d 的精确取整）、Q-17（计划阶段现金不足是否缩减买单）、Q-18（手续费模型）。
+/// 已澄清的细节（06-p0-clarifications）：Q-03（目标为 0 的类只卖 Core 全部整数股，Swing / Intraday 走 PF-10③）、Q-04（CASH 提升到缓冲的
+/// 扣减）、Q-05（类内分配不分配残差；PF-10③ 扣减按剩余可扣成员权重归一）、Q-07（d 用精确有理数一次 floor / ceil；最小交易额按取整后金额、
+/// 严格小于才不下单）、Q-17（计划阶段不缩减买单，现金缺口标 CASH_INSUFFICIENT）、Q-18（IBKR Pro Fixed 手续费）、Q-27（条目顺序、
+/// 计划后预计市值与偏离、成员与类别原因代码）。
 
 #include <set>
 
@@ -29,12 +31,26 @@
 
 namespace ts {
 
-/// @brief 预估手续费（PF-10⑥）。具体费率模型待澄清（Q-18），由实现注入；测试用 tests/fakes/FakeFeeEstimator.h。
+/// @brief 预估手续费（PF-10⑥）。生产实现 = FixedFeeEstimator（06 Q-18）；TD-PF 样本用 tests/fakes/FakeFeeEstimator（默认 0）。
 class IFeeEstimator {
  public:
   virtual ~IFeeEstimator() = default;
   /// @return 预估手续费（≥ 0）
   [[nodiscard]] virtual Money Estimate(InstrumentId instrument, Side side, std::int64_t shares, Price price) const = 0;
+};
+
+/// @brief IBKR Pro Fixed（06 Q-18）：fee = min(max(shares × perShare, minPerOrder), shares × price × maxPctOfValue)，
+///        各项精确计算，最后一次四舍五入远离零到 10⁻⁴。shares ≤ 0 或 price ≤ 0 时返回 0。@throws NumericError(Overflow)
+/// @req PF-10⑥（06 IR-01）
+class FixedFeeEstimator final : public IFeeEstimator {
+ public:
+  FixedFeeEstimator(Price perShare, Money minPerOrder, Ratio maxPctOfValue);  // 前置条件：三者 ≥ 0（由配置解析保证）
+  [[nodiscard]] Money Estimate(InstrumentId instrument, Side side, std::int64_t shares, Price price) const override;
+
+ private:
+  Price perShare_;
+  Money minPerOrder_;
+  Ratio maxPctOfValue_;
 };
 
 /// @brief 计划计算参数（取自 TradingConfig，默认值见 §4.6）。

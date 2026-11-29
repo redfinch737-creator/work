@@ -26,7 +26,7 @@ AccountConnectionConfig Cc(RunMode mode, std::string account, int port) {
   return c;
 }
 
-/// 读 TD-CFG-01 → ParseConfig → 连接检查所用的配置（mode 取 TradingConfig::mode，见待澄清 C-04）。
+/// 读 TD-CFG-01 → ParseConfig → 连接检查所用的配置（mode 取 TradingConfig::mode，见 06 C-04）。
 Result<AccountConnectionConfig> FromSample(const char* file) {
   const auto text = ReadTestDataFile(std::string("TD-CFG-01/") + file);
   if (!text) return text.error();

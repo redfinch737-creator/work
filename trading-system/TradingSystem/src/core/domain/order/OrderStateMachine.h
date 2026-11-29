@@ -12,7 +12,9 @@
 ///
 /// 设计：OrderStateMachine::Apply 是纯函数——输入"当前订单记录 + 一个输入事件"，输出"新记录 + 要执行的动作列表 + 命中的表格行号"。
 /// 执行动作（启动计时器、主动查询、记账、告警……）由 P3a 的 OMS 完成，本模块不调用任何接口。
-/// 表中未列出的 (状态, 输入) 组合一律按"非法转换：状态不变、记录告警"处理（与第 25 行同一处理方式），见待澄清 Q-19。
+/// 表中未列出的 (状态, 输入) 组合见 06 Q-19、C-02：成交永不丢（记账 + 告警，累计 = 订单量转 Filled，行号 10）；工作状态收到非收盘
+/// Cancelled = 券商主动撤单（行号 13 + 告警）；PreCancelled 撤单被拒 = 第 15 行；Unknown 收到任一状态 = 第 7 行（ApiCancelled → 17、
+/// Inactive / 拒单 → 18）；第 17、18 行不含 Created；离开 Unknown 一律附加 UnblockSymbolAutoOrders；其余表外组合 = 非法转换（状态不变、告警）。
 
 #include <cstdint>
 #include <map>
@@ -79,7 +81,7 @@ struct OrderInput {
   int queryAttempt{0};                       ///< QueryResult：第几次查询（1 或 2，第 8 行"间隔 10 秒查询 2 次"）
   std::optional<BrokerOrderParams> newParams;///< ParamsChanged
   int errorCode{0};                          ///< BrokerReject / CancelRejected / Warning 的 IBKR 错误码
-  bool atSessionClose{false};                ///< BrokerStatus=Cancelled 时：是否为 DAY 单在收盘时被券商自动撤销（第 22 行，判定方式见待澄清 Q-19）
+  bool atSessionClose{false};                ///< BrokerStatus=Cancelled 时：是否为 DAY 单在收盘时被券商自动撤销（第 22 行；06 Q-19#6：DAY 单、本系统未撤、时刻 ≥ 当日实际收盘，三者同时成立才为 true，由 OMS 判定）
 };
 
 /// @brief 状态机输出的动作（由 OMS 执行）。
@@ -127,7 +129,7 @@ struct OrderRecord {
 struct TransitionResult {
   OrderStatus from{OrderStatus::Created};
   OrderStatus to{OrderStatus::Created};
-  int tableRow{0};        ///< 命中的 §4.4 表格行号（1–29）；0 = 表中未列出的组合（按非法转换处理）
+  int tableRow{0};        ///< 命中的 §4.4 表格行号（1–29）；0 = 表外：legal = true 为 Q-19 例外，legal = false 为非法（06 C-02）
   bool legal{true};       ///< false = 非法转换（第 25 行或未列出组合），状态不变
   std::vector<OrderAction> actions;  ///< 按执行顺序
   std::string alertText;  ///< actions 含 Alert 时的告警内容

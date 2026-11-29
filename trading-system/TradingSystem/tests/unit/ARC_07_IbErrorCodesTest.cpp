@@ -1,8 +1,7 @@
 /// @file ARC_07_IbErrorCodesTest.cpp
 /// @brief ARC-07.AC1：错误码表覆盖规格书出现的全部错误码，**每个码一个测试**（ARC-07④、CON-02、CON-07、OMS-05、DAT-06、
 ///        06-p0-clarifications Q-20 补充的拒单 / 撤单被拒 / 警告 / 仅提示码）；表外码 = Unknown / LogAndAlert。
-///        Q-20 新增类别（撤单被拒、警告）与相应动作在 IbErrorCodes.h 中尚无枚举值 → 接口变更请求 IR-04；
-///        这些码目前只断言"已登记（不是表外码）"，精确断言以注释形式保留。
+///        Q-20 新增类别（撤单被拒、警告）与相应动作按 06 IR-04 追加到 IbErrorCodes.h 的枚举末尾，T18..T27 做精确断言。
 
 #include <gtest/gtest.h>
 
@@ -69,52 +68,59 @@ TEST(Unit_ARC_07, T15_Code2158InfoOnly) { TS_ARC07_TRACE(); ExpectCode(2158, IbE
 TEST(Unit_ARC_07, T16_Code10197CompetingSession) { TS_ARC07_TRACE(); ExpectCode(10197, IbErrorCategory::MarketData, IbErrorAction::MarkCompetingSession); }
 TEST(Unit_ARC_07, T17_Code202OrderCancelledInfoOnly) { TS_ARC07_TRACE(); ExpectCode(202, IbErrorCategory::InfoOnly, IbErrorAction::LogOnly); }
 
-// ---- Q-20 拒单（§4.4 第 18 行）：类别已有 OrderReject；"订单 → Inactive、告警"的动作枚举缺失（IR-04）
+// ---- Q-20 拒单（§4.4 第 18 行）：{OrderReject, OrderInactiveAndAlert}（06 IR-04）
 TEST(Unit_ARC_07, T18_Code201OrderRejected) {
   TS_ARC07_TRACE();
-  EXPECT_EQ(ClassifyIbError(201).category, IbErrorCategory::OrderReject);
   ExpectRegisteredQ20(201);
-  // IR-04 落实后：EXPECT_EQ(ClassifyIbError(201).action, IbErrorAction::OrderInactiveAndAlert);
+  ExpectCode(201, IbErrorCategory::OrderReject, IbErrorAction::OrderInactiveAndAlert);
 }
 TEST(Unit_ARC_07, T19_Code203SecurityNotAvailable) {
   TS_ARC07_TRACE();
-  EXPECT_EQ(ClassifyIbError(203).category, IbErrorCategory::OrderReject);
   ExpectRegisteredQ20(203);
-  // IR-04：EXPECT_EQ(ClassifyIbError(203).action, IbErrorAction::OrderInactiveAndAlert);
+  ExpectCode(203, IbErrorCategory::OrderReject, IbErrorAction::OrderInactiveAndAlert);
 }
 TEST(Unit_ARC_07, T20_Code110PriceNotOnTick) {
   TS_ARC07_TRACE();
-  EXPECT_EQ(ClassifyIbError(110).category, IbErrorCategory::OrderReject);
   ExpectRegisteredQ20(110);
-  // IR-04：EXPECT_EQ(ClassifyIbError(110).action, IbErrorAction::OrderInactiveAndAlert);
+  ExpectCode(110, IbErrorCategory::OrderReject, IbErrorAction::OrderInactiveAndAlert);
 }
-// ---- Q-20 撤单被拒（§4.4 第 15 行）
+// ---- Q-20 撤单被拒（§4.4 第 15 行）：{CancelReject, UseLatestBrokerStatusLogOnly}（06 IR-04）
 TEST(Unit_ARC_07, T21_Code161CancelRejectedNotCancellable) {
   TS_ARC07_TRACE();
   ExpectRegisteredQ20(161);
-  // IR-04：EXPECT_EQ(ClassifyIbError(161).category, IbErrorCategory::CancelReject);
-  //        EXPECT_EQ(ClassifyIbError(161).action, IbErrorAction::UseLatestBrokerStatusLogOnly);
+  ExpectCode(161, IbErrorCategory::CancelReject, IbErrorAction::UseLatestBrokerStatusLogOnly);
 }
 TEST(Unit_ARC_07, T22_Code10148CancelRejected) {
   TS_ARC07_TRACE();
   ExpectRegisteredQ20(10148);
-  // IR-04：category CancelReject / action UseLatestBrokerStatusLogOnly
+  ExpectCode(10148, IbErrorCategory::CancelReject, IbErrorAction::UseLatestBrokerStatusLogOnly);
 }
 TEST(Unit_ARC_07, T23_Code10147CancelTargetNotFound) {
   TS_ARC07_TRACE();
   ExpectRegisteredQ20(10147);  // Q-20：待契约测试核实
-  // IR-04：category CancelReject / action UseLatestBrokerStatusLogOnly
+  ExpectCode(10147, IbErrorCategory::CancelReject, IbErrorAction::UseLatestBrokerStatusLogOnly);
 }
-// ---- Q-20 警告（§4.4 第 19 行）
+// ---- Q-20 警告（§4.4 第 19 行）：{OrderWarning, WarnFlagAndAlert}（06 IR-04）
 TEST(Unit_ARC_07, T24_Code399OrderWarning) {
   TS_ARC07_TRACE();
   ExpectRegisteredQ20(399);
-  // IR-04：EXPECT_EQ(ClassifyIbError(399).category, IbErrorCategory::OrderWarning);
-  //        EXPECT_EQ(ClassifyIbError(399).action, IbErrorAction::WarnFlagAndAlert);
+  ExpectCode(399, IbErrorCategory::OrderWarning, IbErrorAction::WarnFlagAndAlert);
 }
-TEST(Unit_ARC_07, T25_Code2102ModifyStillProcessingWarning) { TS_ARC07_TRACE(); ExpectRegisteredQ20(2102); }
-TEST(Unit_ARC_07, T26_Code2109OutsideRthIgnoredWarning) { TS_ARC07_TRACE(); ExpectRegisteredQ20(2109); }
-TEST(Unit_ARC_07, T27_Code2137CrossSideWarning) { TS_ARC07_TRACE(); ExpectRegisteredQ20(2137); }
+TEST(Unit_ARC_07, T25_Code2102ModifyStillProcessingWarning) {
+  TS_ARC07_TRACE();
+  ExpectRegisteredQ20(2102);
+  ExpectCode(2102, IbErrorCategory::OrderWarning, IbErrorAction::WarnFlagAndAlert);
+}
+TEST(Unit_ARC_07, T26_Code2109OutsideRthIgnoredWarning) {
+  TS_ARC07_TRACE();
+  ExpectRegisteredQ20(2109);
+  ExpectCode(2109, IbErrorCategory::OrderWarning, IbErrorAction::WarnFlagAndAlert);
+}
+TEST(Unit_ARC_07, T27_Code2137CrossSideWarning) {
+  TS_ARC07_TRACE();
+  ExpectRegisteredQ20(2137);
+  ExpectCode(2137, IbErrorCategory::OrderWarning, IbErrorAction::WarnFlagAndAlert);
+}
 
 TEST(Unit_ARC_07, T28_UnlistedCodeIsUnknownLogAndAlert) {
   TS_ARC07_TRACE();

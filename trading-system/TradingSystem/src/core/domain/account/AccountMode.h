@@ -9,7 +9,7 @@
 /// - CON-04②（连接后、发出任何请求之前）：券商返回的 managedAccounts 必须包含配置的账户号且前缀与模式一致，
 ///   否则立即断开、记日志、提示（执行者：app::AccountVerifiedBroker）。
 /// - CON-04③：Live 启动须输入账户号后 4 位（ARC-06）。
-/// Replay 模式是否跳过这些检查，见待澄清 Q-21。
+/// Replay 模式跳过这些检查且不连接券商（06 Q-21）：CheckPreConnect 对 Replay 直接成功，VerifyLiveConfirmation 对非 Live 直接成功。
 
 #include <cstdint>
 #include <optional>
@@ -55,7 +55,7 @@ std::vector<std::string> SplitManagedAccounts(std::string_view raw);
 
 /// @brief ARC-06 / CON-04③ Live 启动确认。非 Live 模式直接成功。
 /// @param enteredLast4 孟军输入的后 4 位（未输入为空）
-/// @return 失败：LiveConfirmationRequired（未输入）、LiveConfirmationMismatch（输错）。重试次数是否受限见待澄清 Q-22。
+/// @return 失败：LiveConfirmationRequired（未输入）、LiveConfirmationMismatch（输错）。不计次数、不锁定（06 Q-22）。
 /// @req ARC-06, ARC-06.AC1, CON-04③
 Status VerifyLiveConfirmation(const AccountConnectionConfig& config, std::optional<std::string_view> enteredLast4);
 

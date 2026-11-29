@@ -10,9 +10,27 @@
 /// 1. 脚本：LoadScript(ParseTdIbScript(...)) → StartScript() → clock.AdvanceBy(...)
 /// 2. 直接注入：Emit*() 立即调用监听器（单元测试里最简单）。
 /// 握手默认行为（未加载脚本时）：Connect() 成功后在同一虚拟时刻依次回调 connectAck → nextValidId(SetHandshake 设定的值)
-/// → managedAccounts(SetHandshake 设定的值)。可用 SetAutoHandshake(false) 关闭。
+/// → managedAccounts(SetHandshake 设定的值)。可用 SetAutoHandshake(false) 关闭。加载了脚本时不做默认握手（握手由脚本提供）。
+///
+/// 行为约定（06 第二轮"Fake 行为约定"确认版，测试据此断言）：
+/// - 回调都经 FakeClock 定时器发出（下一次 AdvanceBy(0) 起），Connect / StartScript / 请求内部**不同步**回调监听器；
+///   直接注入的 Emit*() 同步回调，不经时钟、不受任何故障注入点影响。
+/// - 无 after 的步相对 StartScript() 时刻；after "req#n" 的步相对该请求第 n 次被调用的时刻（计数从 LoadScript 起）。
+/// - 同一时刻的多步按脚本顺序发出。connectAck 步使 IsConnected() = true，connectionClosed 步使其 = false。
+/// - kBrokerDuplicateExec：下一条 execDetails 连发两次（内容相同，中间不插其他回调）。
+/// - kBrokerReorderNext：时刻不变、内容互换（第 k 步的时刻发第 k+1 步的内容）；已排定的剩余步不足 2 步时不生效、不消耗 Hit。
+/// - kBrokerInjectError：与下一条回调同一时刻、紧挨在它之前插入 error(errorCode)；error.id = 该回调的 orderId，没有则 −1。
+/// - kBrokerDelayNext：下一条及其后全部已排定的脚本步一起推迟 delay（保持先后顺序）。
+/// - kBrokerDropAck：丢弃锚定在该次 PlaceOrder 上、属于该 orderId 的全部回调（含其 execId 的 commissionReport）。
+/// - kBrokerDropCancelAck：丢弃锚定在该次 CancelOrder 上、该 orderId 的 orderStatus / openOrder / error；execDetails 不丢。
+///   每次 Place / Cancel 调用最多消耗一次 Hit；查询类请求的应答不受影响。
+/// - kBrokerDisconnectAfterPlace：PlaceOrder 照常成功并记录，下一次 AdvanceBy(0) 时回调 connectionClosed，IsConnected() = false。
+/// - FailNextConnect：Connect 同步返回 IoError、IsConnected() = false，本次调用也记入 Requests()；error(code) 在下一次 AdvanceBy(0) 送达。
+/// - 未连接时的请求：记录后返回 NotConnected。
 
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -89,6 +107,32 @@ class FakeBroker final : public IBroker {
   void ClearRequests() noexcept;
 
  private:
+  /// 脚本中的一步，加载时已转换成回调（字段无法转换 → LoadScript 返回 InvalidArgument）。
+  struct PreparedStep {
+    std::string callback;
+    std::int64_t tMs{0};
+    std::optional<std::string> anchor;  ///< after 的请求名
+    int anchorIndex{1};
+    std::optional<OrderId> orderId;     ///< 该回调所属订单（error 用 id 字段）；用于 kBrokerInjectError / kBrokerDrop*
+    std::optional<std::string> execId;  ///< execDetails / commissionReport
+    std::function<void(IBrokerListener&)> emit;
+  };
+  /// 已在时钟上排定、尚未发出的一步。
+  struct Scheduled {
+    std::uint64_t seq{0};
+    TimestampUtc due{};
+    std::size_t step{0};
+    TimerId timer{0};
+  };
+
+  void Record(RecordedBrokerRequest r);
+  /// 请求被调用：计数，并排定锚定在"该请求第 n 次"上的脚本步。drop 返回 true 的步直接丢弃（kBrokerDrop*）。
+  void OnRequest(std::string_view anchorName, const std::function<bool(const PreparedStep&)>& drop);
+  void ScheduleStep(std::size_t step, TimestampUtc due);
+  void FireScheduled(std::uint64_t seq);
+  void Deliver(std::size_t step);
+  Status ConnectedOrError() const;
+
   FakeClock& clock_;
   FaultRegistry* faults_;
   IBrokerListener* listener_{nullptr};
@@ -97,8 +141,12 @@ class FakeBroker final : public IBroker {
   OrderId handshakeNextValidId_{1};
   std::vector<std::string> handshakeAccounts_;
   std::optional<int> failNextConnect_;
-  std::optional<TdIbScript> script_;
-  std::size_t nextStep_{0};
+  bool scriptLoaded_{false};
+  std::vector<PreparedStep> steps_;
+  std::size_t consumed_{0};  ///< 已发出或已丢弃的步数
+  std::map<std::string, int, std::less<>> requestCounts_;
+  std::vector<Scheduled> scheduled_;  ///< 按 (due, seq) 升序
+  std::uint64_t nextSeq_{1};
   std::vector<RecordedBrokerRequest> requests_;
 };
 

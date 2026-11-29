@@ -23,7 +23,7 @@ namespace ts {
 /// @brief 冻结标的份额的处理方式（RSK-12②）。
 enum class FrozenAllocationMode : std::uint8_t {
   CashPlaceholder,      ///< 默认：记入 C 类 CASH
-  RedistributeInClass,  ///< 按类内权重分给同类其他未冻结标的；同类没有其他标的时退回 CashPlaceholder（见待澄清 Q-16）
+  RedistributeInClass,  ///< 按类内权重分给同类其他未冻结标的；同类没有其他未冻结标的时退回 CashPlaceholder（06 Q-16）
 };
 
 /// @brief 有效目标：各类占净值比例 + 各类的类内权重（Ratio，类内和 = 1.0；类别比例为 0 时类内列表可空）。
@@ -39,6 +39,8 @@ struct EffectiveTarget {
 /// @param frozen 处于止损冻结的标的（RSK-12）
 /// @return 失败：InvalidArgument（target 自身不合法、冻结标的不在任何类内）。
 ///         无冻结时：classShare = percent / 100，memberWeights = 整数权重 / 100。
+///         有冻结时（06 Q-16）：类内权重 = 成员占净值份额 ÷ 新类别份额，最大余数法取到 10⁻⁶ 使每类和 = 1.000000（余数相同按列表顺序）；
+///         现金占位时冻结份额移到 C 类 CASH（C 类无 CASH 成员时追加）；自动分给同类时按同类其余成员份额比例重新归一。
 /// @throws NumericError(Overflow)
 /// @req RSK-12②（P3a）, PF-10①（P0）, §1"有效目标" @ex EX-RS-03（P3b 验收）
 Result<EffectiveTarget> ComputeEffectiveTarget(const TargetVersion& target, const std::set<InstrumentId>& frozen,

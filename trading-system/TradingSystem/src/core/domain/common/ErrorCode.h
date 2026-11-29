@@ -15,7 +15,7 @@ namespace ts {
 
 enum class ErrorCode : std::int32_t {
   // ---- 通用（0–99）----
-  NotImplemented = 1,        ///< P0 骨架阶段的空实现返回此码（下一步实现后不应再出现）
+  NotImplemented = 1,        ///< 明确推迟到后续阶段的接口返回此码（P0 实现完成后只剩 MarketDataLineAllocator::ReduceBudget，DAT-12 / P1b）
   InvalidArgument = 2,       ///< 参数不合法（缺字段、负数量、未知枚举值等）
   OutOfRange = 3,            ///< 值超出允许范围
   NotFound = 4,              ///< 查不到（版本、标的、键……）

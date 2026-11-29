@@ -60,12 +60,13 @@ class GlobalRateLimiter {
   [[nodiscard]] std::size_t QueuedCount() const noexcept;
 
  private:
-  RateLimiterConfig config_;
+  // P3a 实现前这些字段尚未使用（[[maybe_unused]] 只为抑制 clang -Wunused-private-field，P3a 实现时删除该属性）
+  [[maybe_unused]] RateLimiterConfig config_;
   std::deque<ThrottledMessage> queue_;
-  std::vector<TimestampUtc> sentTimes_;
-  std::vector<TimestampUtc> newOrderTimes_;
-  int inFlight_{0};
-  std::uint64_t nextTicket_{1};
+  [[maybe_unused]] std::vector<TimestampUtc> sentTimes_;
+  [[maybe_unused]] std::vector<TimestampUtc> newOrderTimes_;
+  [[maybe_unused]] int inFlight_{0};
+  [[maybe_unused]] std::uint64_t nextTicket_{1};
 };
 
 }  // namespace ts

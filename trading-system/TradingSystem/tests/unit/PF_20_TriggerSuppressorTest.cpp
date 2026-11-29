@@ -152,6 +152,9 @@ TEST(Unit_PF_20, T07_TriggerWithinLast30MinutesDeferredToNextOpen) {
   EXPECT_EQ(D(*f.s, Hit(60'000), Utc(2026, 3, 10, 13, 31)), SuppressionDecision::Emit);              // 次日 09:31
   EXPECT_EQ(D(*f.s, Hit(60'000), Utc(2026, 11, 27, 17, 31)), SuppressionDecision::DeferredToNextOpen);  // 提前收盘日 12:31 EST
   EXPECT_EQ(D(*f.s, Hit(60'000), Utc(2026, 11, 27, 17, 29)), SuppressionDecision::Emit);               // 12:29 EST
+  // 06 C-05：区间 [收盘 − 30 分钟, 收盘)，恰好收盘 − 30 分钟成立的触发也推迟
+  EXPECT_EQ(D(*f.s, Hit(60'000), Utc(2026, 3, 9, 19, 30)), SuppressionDecision::DeferredToNextOpen);   // 15:30:00 EDT
+  EXPECT_EQ(D(*f.s, Hit(60'000), Utc(2026, 11, 27, 17, 30)), SuppressionDecision::DeferredToNextOpen); // 提前收盘日 12:30:00 EST
 }
 
 TEST(Unit_PF_20, T08_PlanExecutingSuppressesSameClassOnly) {
@@ -245,15 +248,14 @@ TEST(Unit_PF_20, T13_StrategyFiresAtMostOncePerBar) {
 }
 
 TEST(Unit_PF_20, T14_EmptyPlanEntersCooldownPerQ16b) {
-  // Q-16b（需求变更，需复核）：TriggerSuppressor::OnEmptyPlan(keys, magnitudes, at) 尚未在头文件中声明 → IR-02
+  // Q-16b（需求变更，需复核）：TriggerSuppressor::OnEmptyPlan(keys, magnitudes, at)（06 IR-02）
   Trace({.req = "PF-20", .ac = "PF-20.AC4", .dataset = "TD-CAL-01", .rule = "§4.3#4", .type = 'U'});
-  GTEST_SKIP() << "等待接口变更 IR-02（TriggerSuppressor::OnEmptyPlan）；断言代码保留于下方。"
-                  "监控层的等价行为已由 Unit_PF_20.T17 覆盖（不依赖该接口）";
-  // SuppressorFixture f;
-  // const auto t = Utc(2026, 3, 10, 14, 15);  // 10:15 EDT
-  // ASSERT_TRUE(f.s->OnEmptyPlan({Key(AssetClass::A), Key(AssetClass::C)}, {RatioRaw(60'000), RatioRaw(60'000)}, t).ok());
-  // EXPECT_TRUE(f.s->InCooldown(Key(AssetClass::A), t + Minutes(1)));
-  // EXPECT_EQ(D(*f.s, Hit(60'000, AssetClass::A), t + Minutes(1)), SuppressionDecision::SuppressedCooldown);
-  // EXPECT_EQ(D(*f.s, Hit(80'000, AssetClass::A), t + Minutes(2)), SuppressionDecision::Emit);   // 再扩大 ≥ 2
-  // EXPECT_FALSE(f.s->InCooldown(Key(AssetClass::A), Utc(2026, 3, 11, 13, 30)));                 // 次日开盘解除
+  SuppressorFixture f;
+  TS_NEED_CAL(f);
+  const auto t = Utc(2026, 3, 10, 14, 15);  // 10:15 EDT
+  ASSERT_TRUE(f.s->OnEmptyPlan({Key(AssetClass::A), Key(AssetClass::C)}, {RatioRaw(60'000), RatioRaw(60'000)}, t).ok());
+  EXPECT_TRUE(f.s->InCooldown(Key(AssetClass::A), t + Minutes(1)));
+  EXPECT_EQ(D(*f.s, Hit(60'000, AssetClass::A), t + Minutes(1)), SuppressionDecision::SuppressedCooldown);
+  EXPECT_EQ(D(*f.s, Hit(80'000, AssetClass::A), t + Minutes(2)), SuppressionDecision::Emit);   // 再扩大 ≥ 2
+  EXPECT_FALSE(f.s->InCooldown(Key(AssetClass::A), Utc(2026, 3, 11, 13, 30)));                 // 次日开盘解除
 }

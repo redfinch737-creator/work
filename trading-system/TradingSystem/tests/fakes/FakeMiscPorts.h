@@ -29,7 +29,8 @@
 namespace ts::fakes {
 
 // ---------------------------------------------------------------------------
-/// @brief Fake 历史数据源（DAT-04/06 在 P1b 使用）：预置 K 线，按请求返回；可注入 162 等错误。
+/// @brief Fake 历史数据源（DAT-04/06 在 P1b 使用）：预置 K 线；RequestBars 后在下一次 AdvanceBy(0) 时回调
+///        OnBars(reqId, 与请求标的与周期一致且 start ≤ endUtc 的 K 线, finished = true)。错误注入（162 等）在 P1b 加注入点。
 class FakeHistoricalData final : public IHistoricalData {
  public:
   explicit FakeHistoricalData(FakeClock& clock, FaultRegistry* faults = nullptr);
@@ -43,7 +44,6 @@ class FakeHistoricalData final : public IHistoricalData {
 
  private:
   FakeClock& clock_;
-  FaultRegistry* faults_;
   IHistoricalDataListener* listener_{nullptr};
   std::vector<Bar> bars_;
   std::size_t requests_{0};
@@ -178,7 +178,7 @@ class FakeAppEventSink final : public app::IAppEventSink {
 };
 
 // ---------------------------------------------------------------------------
-/// @brief Fake 手续费估算（PF-10⑥）：每单固定金额 + 每股金额（默认均为 0）。真实费率模型待澄清 Q-18。
+/// @brief Fake 手续费估算（PF-10⑥）：每单固定金额 + 每股金额（默认均为 0）。真实费率模型见 06 Q-18、IR-01（FixedFeeEstimator）。
 class FakeFeeEstimator final : public IFeeEstimator {
  public:
   FakeFeeEstimator(Money perOrder = Money{}, Money perShare = Money{});

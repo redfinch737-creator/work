@@ -23,7 +23,7 @@ class AccountVerifiedBroker final : public IBroker, private IBrokerListener {
  public:
   AccountVerifiedBroker(IBroker& inner, AccountConnectionConfig expected, INotifier& notifier, IAppEventSink& events);
 
-  /// @brief 是否已通过 managedAccounts 校验（每次 Connect 后重置为 false）。
+  /// @brief 是否已通过 managedAccounts 校验（每次 Connect 或断线后重置为 false）。
   [[nodiscard]] bool AccountVerified() const noexcept;
 
   // IBroker：Connect / Disconnect / IsConnected 直接转发；其余请求在未校验时返回 AccountNotVerified 且**不调用内层**。
@@ -62,6 +62,7 @@ class AccountVerifiedBroker final : public IBroker, private IBrokerListener {
   IAppEventSink& events_;
   IBrokerListener* outer_{nullptr};
   bool verified_{false};
+  bool rejected_{false};  ///< 本次连接 managedAccounts 校验失败：不再转发任何回调，直到下一次 Connect
 };
 
 /// @brief CON-08 只读护栏装饰器。kEnabled = TS_ORDER_ENTRY_ENABLED（CMake 选项，P0–P2 必须为 OFF）。

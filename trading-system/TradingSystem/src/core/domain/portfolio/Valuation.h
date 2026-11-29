@@ -75,7 +75,7 @@ Result<Money> ComputeNetLiquidation(const PortfolioSnapshot& snapshot);
 /// @brief 本地净值与券商 NetLiquidation 核对（PF-08⑤：相差 > 0.5% 时不生成再平衡计划并告警）。
 /// @param tolerance 允许偏差（§4.6 默认 0.5%）
 /// @return 成功 = 在容差内；失败：NetLiqDeviation（message 中写偏差值）、InvalidArgument（券商净值 ≤ 0）。
-///         偏差的基数（以券商净值为分母）与边界（严格 >）见待澄清 Q-10。
+///         偏差 = |本地 − 券商| ÷ 券商净值，**严格大于**容差才失败，精确整数比较（06 Q-10）。
 /// @req PF-08⑤, PF-08.AC4（偏差 0.6% 时计划不生成）
 Status CheckNetLiquidationDeviation(Money localNetLiq, Money brokerNetLiq, Ratio tolerance);
 

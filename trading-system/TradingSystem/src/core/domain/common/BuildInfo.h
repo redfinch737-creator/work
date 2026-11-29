@@ -8,7 +8,7 @@
 
 namespace ts {
 
-/// @brief 本代码对应的需求规格书版本。@return "1.2.1"
+/// @brief 本代码对应的需求规格书版本。@return "1.2.3"（06 C-07：规格书每升一次版本号，同步本函数、本注释与 Unit_TST_02.T01）
 std::string_view SpecVersion() noexcept;
 
 /// @brief 工程版本号（CMake project VERSION）。

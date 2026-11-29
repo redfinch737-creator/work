@@ -41,7 +41,7 @@ Result<std::vector<int>> EqualWeightPercents(std::size_t n);
 /// @brief PF-05 / PF-04：按成员当前市值给出类内权重建议（如 C 类 CASH 以"自由现金占 C 类的比例"为建议值）。
 /// @param memberValues 与成员列表同序的市值
 /// @return 和 = 100 的整数权重（余数相同按列表顺序）。失败：EmptyPortfolio（总值 ≤ 0）、InvalidArgument
-/// @note A/B 类在首次运行时用等权还是用市值比例，见待澄清 Q-06；两个函数都提供。
+/// @note 首次运行（PF-04）所有类的类内权重建议值按当前市值（本函数）；PF-17 初始建仓、PF-18 增删标的用等权（06 Q-06）。
 /// @req PF-05（CASH 建议值）
 Result<std::vector<int>> SuggestWeightsFromValues(std::span<const Money> memberValues);
 

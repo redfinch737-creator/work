@@ -52,7 +52,7 @@ class Fixed {
 
   /// @brief 适配层边界：IBKR double → 定点（ARC-05 "一次性转换"）。
   /// @details 转换按 double 的**最短十进制表示**（std::to_chars 默认格式）取整，因此 0.1 + 0.2 → "0.30000000000000004" → 0.3000
-  ///          （此转换口径为 Agent3 提议，见待澄清 Q-33）。
+  ///          （06 Q-33 确认）。
   /// @return 失败：InvalidArgument（NaN / 无穷大）、Overflow。
   /// @req ARC-05, ARC-05.AC1（0.1 + 0.2 样本）
   static Result<Fixed> FromDouble(double value, RoundingMode mode = RoundingMode::HalfAwayFromZero);

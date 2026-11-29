@@ -13,11 +13,37 @@ std::string_view ToString(EventCategory c) noexcept {
   return "?";
 }
 
-// ---- P0 空实现 ----
-bool EventOrderLess(const BusinessEvent& /*a*/, const BusinessEvent& /*b*/) noexcept { return false; }
-std::uint64_t BusinessEventQueue::Post(BusinessEvent /*event*/) { return 0; }
-std::optional<BusinessEvent> BusinessEventQueue::PopDue(TimestampUtc /*upTo*/) { return std::nullopt; }
-std::optional<BusinessEvent> BusinessEventQueue::PopNext() { return std::nullopt; }
+bool EventOrderLess(const BusinessEvent& a, const BusinessEvent& b) noexcept {
+  // ARC-04：(时间戳, 类别优先级, 入队序号) 字典序
+  if (a.time != b.time) return a.time < b.time;
+  if (a.category != b.category) return a.category < b.category;
+  return a.sequence < b.sequence;
+}
+
+std::uint64_t BusinessEventQueue::Post(BusinessEvent event) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  event.sequence = nextSequence_++;
+  const std::uint64_t seq = event.sequence;
+  heap_.push(std::move(event));
+  return seq;
+}
+
+std::optional<BusinessEvent> BusinessEventQueue::PopDue(TimestampUtc upTo) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (heap_.empty() || heap_.top().time > upTo) return std::nullopt;
+  BusinessEvent e = heap_.top();
+  heap_.pop();
+  return e;
+}
+
+std::optional<BusinessEvent> BusinessEventQueue::PopNext() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (heap_.empty()) return std::nullopt;
+  BusinessEvent e = heap_.top();
+  heap_.pop();
+  return e;
+}
+
 std::size_t BusinessEventQueue::Size() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return heap_.size();

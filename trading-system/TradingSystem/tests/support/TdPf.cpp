@@ -177,6 +177,9 @@ Result<TdPfSample> LoadTdPf(std::string_view relativePath) {
           !MoneyOf(p, "intraday_cash", pos.intradayCash)) {
         return Bad("position " + std::to_string(pos.instrument.conId));
       }
+      if (p.contains("intraday_unsettled_cash") && !MoneyOf(p, "intraday_unsettled_cash", pos.intradayUnsettledCash)) {
+        return Bad("position " + std::to_string(pos.instrument.conId) + " intraday_unsettled_cash");  // 06 IR-03，缺省 0
+      }
       pos.intradayEnabledToday = pos.intradayQuota.raw() > 0;
       pos.stopAnchor = OptPrice(p, "stop_anchor");
       pos.swingEntry = OptPrice(p, "swing_entry");

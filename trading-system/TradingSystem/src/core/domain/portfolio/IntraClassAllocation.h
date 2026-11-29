@@ -3,7 +3,7 @@
 /// @brief 类内分配：把一个类别的目标市值按类内权重分到各成员（PF-05、PF-10②），含 CASH 现金缓冲下限。
 ///
 /// 规则（PF-05）：CASH 是 C 类的显式成员；CASH 的目标金额不得低于现金缓冲（§4.6：max(500 美元, 净值 0.5%)），
-/// 低于时被提升到缓冲值并说明（PF-05.AC3）。提升部分从哪里扣，见待澄清 Q-04。
+/// 低于时被提升到缓冲值并说明（PF-05.AC3）。提升额从 C 类其他（权重 > 0 的）成员按权重扣，扣不完则 C 类超出目标（06 Q-04）。
 
 #include <optional>
 #include <string>
@@ -42,7 +42,7 @@ struct MemberTarget {
 /// @return 与 weights 同序的成员目标；金额 = classTarget × weight（四舍五入远离零）。
 ///         失败：WeightsSumNot100（权重和 ≠ 1.0）、CashMemberMisplaced。
 /// @throws NumericError(Overflow)
-/// @note 各成员取整后的合计可能与 classTarget 相差几个 raw 单位，残差如何处理见待澄清 Q-05（澄清前：不做残差分配）。
+/// @note 各成员取整后的合计可能与 classTarget 相差几个 raw 单位，残差不分配（06 Q-05）。
 /// @req PF-05.AC2（C 类 TLT 50 / CASH 50、目标 30,000 → 15,000 / 15,000）, PF-05.AC3, PF-10②
 Result<std::vector<MemberTarget>> AllocateClassTarget(AssetClass cls, Money classTarget,
                                                       const std::vector<MemberWeight>& weights, Money cashBuffer);

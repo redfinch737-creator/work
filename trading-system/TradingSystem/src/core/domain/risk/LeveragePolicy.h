@@ -4,7 +4,7 @@
 ///
 /// 实现方式（三层保证）：
 /// 1. TradingConfig 中**没有**任何杠杆相关字段（ConfigFields() 中不出现 "leverage"）；
-/// 2. 配置解析遇到以 "leverage" 开头的键一律返回 ConfigForbiddenKey（整份配置加载失败，不是静默忽略——见待澄清 Q-23）；
+/// 2. 配置解析遇到以 "leverage" 开头的键一律返回 ConfigForbiddenKey（整份配置加载失败，不是静默忽略，不论值是什么——06 Q-23）；
 /// 3. 本头文件的编译期常量 kLeverageAvailable = false，供 P5+ 评审前的任何代码路径断言。
 /// P5+ 评审时须定义：①"市场深度恐慌"的判定；②"优秀标的"的筛选规则；③ 杠杆上限与保证金安全垫；④ 杠杆仓位在 ABC 比例中的计法与还款规则。
 

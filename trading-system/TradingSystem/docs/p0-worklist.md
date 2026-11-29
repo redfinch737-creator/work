@@ -4,6 +4,7 @@
 > 本文是 Agent4 写测试的**索引**：每条 P0 需求的验收点（.ACn）、相关 §4 规则与 EX 场景 → 被测头文件与函数 → 预期测试文件与测试编号。
 > 头文件中的 Doxygen 注释（`@req` / `@ex` / `@rule`）写明了行为、单位与错误码，测试以头文件 + 规格书为准；二者不一致时以规格书为准并提问（§9 第 6 条）。
 > 日期：2026-11-29　作者：Agent3（生产工程）
+> **P0 实现阶段（第 3 步）的实现说明、测试修改清单、遗留问题与覆盖率结果见 `docs/p0-implementation-notes.md`**；本文 §9 的 Q-xx 已由 06 裁决。
 
 ---
 
@@ -276,11 +277,12 @@ ARC-01..08；ACC-03；CON-04（逻辑）、CON-08；PF-03/04/05/06/07/08/10/20 �
 | llvm-cov 源码级分支覆盖（RT-17 后半，Linux） | `scripts/coverage.sh` 可生成行 / 分支 / 函数汇总与 HTML（骨架阶段数值无意义：68 个文件、行 2.89%、分支 17.42%）。**环境注意**：本容器原先缺 clang 覆盖率运行时 `libclang_rt.profile`，已安装 `libclang-rt-18-dev` 后通过 |
 | 覆盖率漏统计风险（RT-17 中发现） | 静态库中没被任何测试引用的 `.cpp` 不会链接进 TradingTests，llvm-cov 看不到它，"行覆盖 100%"会虚高。已在 `tests/CMakeLists.txt` 用 `$<LINK_LIBRARY:WHOLE_ARCHIVE,TradingCore>` 解决（修正前只统计到约 20 个文件，修正后 68 个）。Windows 上（MSVC `/WHOLEARCHIVE`）需一并验证 |
 | 冒烟测试 | `Unit_TST_02.T01/T02` 通过 |
-| 静态检查 `static_checks.py all` | includes / keywords / no-sleep / forbidden-calls / licenses / accounts 全部 PASS |
+| 静态检查 `static_checks.py all` | includes / keywords / no-sleep / forbidden-calls / licenses / accounts / stubs / calendar-copy 全部 PASS（calendar-copy：内置日历未交付、跳过） |
+| 覆盖率门槛（P0 实现阶段，2026-11-29） | domain / app 行 100%，分支 91.63% / 87.00%，TS_COV_EXCL 0 处（详见 p0-implementation-notes §6） |
 
 RT-17 尚未结论的部分（须在 Windows 上补）：VS 2026 + clang-cl + llvm-cov 与 GoogleTest 一起出分支覆盖；VS 自带行覆盖工具名称与可用版本。
 **已发现的工具限制**：llvm-cov 没有源码内排除标记（gcovr 的 `LCOV_EXCL_*` 对 llvm-cov 无效）。拟定做法：源码中用 `// TS_COV_EXCL(<理由>)`，
-由 P0 实现阶段补充的 `scripts/coverage_gate.py` 从 `llvm-cov export` 的未覆盖行中扣除并统计总数（≤ 30，TST-01②）。此做法请 Agent1 认可（Q-30）。
+由 `scripts/coverage_gate.py` 从 `llvm-cov export` 的未覆盖行中扣除并统计总数（≤ 30，TST-01②）。Agent1 已认可（06 Q-30），脚本已实现并接入 coverage.sh。
 
 ---
 
@@ -301,7 +303,7 @@ RT-17 尚未结论的部分（须在 Windows 上补）：VS 2026 + clang-cl + ll
 
 | 项 | 对应 | 说明 / 准备情况 |
 |---|---|---|
-| VS 2026（MSVC v145）构建 | ARC-01.AC1（msbuild .sln）、NFR-01 | 预设 `windows-msvc` 与 `scripts/build.ps1` 已写好，**未验证**；需要支持 "Visual Studio 18 2026" 生成器的 CMake。代码已避免 GCC 扩展；`__int128` 只能出现在 `Int128.cpp` 的 `#if` 分支中（MSVC 用 `_mul128/_div128`） |
+| VS 2026（MSVC v145）构建 | ARC-01.AC1（msbuild .sln）、NFR-01 | 预设 `windows-msvc` 与 `scripts/build.ps1` 已写好，**未验证**；需要支持 "Visual Studio 18 2026" 生成器的 CMake。代码已避免 GCC 扩展；`__int128` 只出现在 `Int128.cpp` 的 `#if` 分支中，MSVC 用 `Int128Portable.h`（纯 C++，已在 Linux 用 `-DTS_INT128_FORCE_PORTABLE` 跑全部测试验证） |
 | Windows clang-cl 分支覆盖 + VS 行覆盖 | TST-01④、RT-17 | `scripts/coverage.ps1`、预设 `windows-clangcl-coverage`，未验证 |
 | Qt 界面壳 | ARC-01③、NFR-01、RT-18 | `src/app/README.md` 占位，`TS_BUILD_APP=OFF` |
 | TradingInfra 真实实现（TWS / SQLite / DPAPI / 日志 / 通知 / 互斥锁） | ARC-02（真实实现 P1a）、CON-08.AC2 真实券商部分 | `src/infra/README.md` 占位，`TS_BUILD_INFRA=OFF` |

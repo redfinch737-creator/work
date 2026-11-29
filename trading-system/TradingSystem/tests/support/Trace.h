@@ -3,7 +3,7 @@
 /// @brief 追溯标注（§9 第 2、3、4 条）：把需求编号、验收点、EX 场景、数据集、测试类型写进 GoogleTest XML 的 <property>，
 ///        由 scripts/trace.py 生成追溯表。
 ///
-/// 命名规则（§9 第 2 条 + TST-02 层级前缀，提议形式见 p0-worklist 待澄清 Q-01）：
+/// 命名规则（§9 第 2 条 + TST-02 层级前缀，已由 06 Q-01 裁决）：
 ///   TEST(Unit_PF_10, T03_RoundingSellCeilNotExceedCore)  ⇔  测试编号 T-PF-10-03，层级 Unit
 ///   套件名 = <层级前缀>_<需求编号（短横线换成下划线）>；层级前缀 ∈ {Unit, Int, Sys, Stress, Fault}
 ///   测试名 = T<两位序号>_<驼峰描述>

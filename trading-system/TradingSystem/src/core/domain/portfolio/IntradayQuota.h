@@ -42,8 +42,15 @@ struct IntradayQuotaDecision {
   enum class Basis { Locked, PrevCloseSnapshot, InferredFromBrokerAndFills, Unavailable } basis{Basis::Locked};
 };
 
-/// @brief 确定当天日内额度与日内层是否启用。
-/// @return 失败：InvalidArgument（输入互相矛盾，如推算结果为负）
+/// @brief 确定当天日内额度与日内层是否启用。判定顺序（06 C-06）：
+///   1. intradayLayerLocked → Locked、额度 0、禁用；
+///   2. 有 prevCloseIntradayShares → PrevCloseSnapshot、额度 = 快照、启用（不论是否晚启动）；
+///   3. 无快照且开盘前启动 → 同 4，当日成交视为空；
+///   4. 无快照，configuredIntradayShares 与 brokerCurrentShares 都有：T₀ = 券商当前总持股 − Σ当日买入 + Σ当日卖出
+///      （本标的全部层的成交，layer 不参与）。T₀ < 0 → InvalidArgument；T₀ ≥ 设定股数 → InferredFromBrokerAndFills、额度 = 设定、启用；
+///      否则 → Unavailable、禁用；
+///   5. 其他（缺设定或缺券商持仓）→ Unavailable、额度 0、禁用。
+/// @return 失败：InvalidArgument（推算的前一日收盘总持股为负）
 /// @req PF-07, PF-07.AC2, §4.5 d @ex EX-AD-11（P4 验收，P0 只验 PF-07.AC2）
 Result<IntradayQuotaDecision> DetermineIntradayQuota(const IntradayQuotaInput& input);
 

@@ -14,8 +14,18 @@
 
 退出码：0 = 所选阶段无缺口；1 = 有缺口或有失败测试；2 = 参数 / 输入错误。
 
-骨架说明（P0）：解析与汇总已可用；"需求版本"列暂取规格书标题中的版本号（v1.2.1），§10 变更记录中逐条版本号 +1 的处理、
-"设计章节"与"源文件"列的自动填充（从测试源码 / Doxygen @req 反查）留待 Agent5 验收前补齐（TODO 标记处）。
+按验收点推迟的阶段写法（06 Q-29）：阶段列形如"P0（③ 在 P3a）""P0（④ 在 P1a）""P0（② 在 P2）"时，
+被点名的验收点属于括号内的阶段，其余验收点属于括号前的阶段；--phase P0 时推迟的验收点不计入 P0 验收点数，也不算 P0 缺口
+（多个推迟可写成"③ 在 P3a、④ 在 P1a"或"③④ 在 P3a"）。
+
+脚本 / 人工结果并入（--results，可多次给出）：
+  - .md：markdown 表格，表头须含"需求""验收点""结果"三列（可选"方式""证据""日期""备注"），例：docs/manual-results.md；
+  - .tsv：制表符分隔、首行为表头（同上列名），例：scripts/static_checks.py all --results build/trace/static-checks.tsv 的输出。
+  每一行作为一条"测试"记入追溯表（层级 = Script / Manual，类型 = 该行"类型"列，缺省 Script → "-"、Manual → "M"）。
+  结果取值：PASS / 通过 → PASS；FAIL / 失败 → FAIL；其他（SKIP、跳过、待执行、未执行……）→ SKIP（不算通过）。
+
+现状（P0 实现阶段）："需求版本"列取规格书标题中的版本号；§10 变更记录中逐条版本号 +1 与"需复核"标记、
+"设计章节"列从 Doxygen @req 反查，仍留待 Agent5 验收前补齐（TODO 标记处）。
 """
 from __future__ import annotations
 
@@ -32,7 +42,9 @@ from pathlib import Path
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩"
 REQ_ID = re.compile(r"^(ARC|ACC|CON|DAT|PF|STR|TRD|AUT|OMS|RSK|EVT|LOG|REV|UI|NFR|TST|DOC)-\d{2}[ab]?$")
 EX_ID = re.compile(r"^EX-[A-Z]{2}-\d{2}$")
-TOOL_SUITES = {"TST_02"}  # 工具类测试（如冒烟测试），§9 第 5 条"工具类除外"
+TOOL_SUITES = {"TST_02"}
+DEFER_ITEM = re.compile(r"([" + CIRCLED + r"]+)\s*在\s*(P\d[ab]?)")
+DEFER_PAREN = re.compile(r"[（(][^）)]*在\s*P\d[ab]?[^）)]*[）)]")  # 工具类测试（如冒烟测试），§9 第 5 条"工具类除外"
 
 
 @dataclass
@@ -42,6 +54,23 @@ class Requirement:
     ac_count: int
     kind: str = "REQ"  # REQ / EX
     tests: list = field(default_factory=list)
+    deferred: dict = field(default_factory=dict)  # 验收点序号 → 推迟到的阶段（06 Q-29）
+
+    def ac_indices(self) -> list[int]:
+        return list(range(1, self.ac_count + 1))
+
+    def ac_phase(self, idx: int) -> str:
+        return self.deferred.get(idx, self.base_phase)
+
+    @property
+    def base_phase(self) -> str:
+        """阶段列去掉"（… 在 Pn）"推迟说明之后的部分。"""
+        return DEFER_PAREN.sub("", self.phase).strip() if self.deferred else self.phase
+
+    def acs_in_phase(self, phase: str | None) -> list[int]:
+        if not phase:
+            return self.ac_indices()
+        return [i for i in self.ac_indices() if phase_matches(self.ac_phase(i), phase)]
 
 
 @dataclass
@@ -51,9 +80,12 @@ class TestRecord:
     result: str
     props: dict
     source: str = ""
+    extra: str = ""  # 脚本 / 人工结果的日期、备注
 
     @property
     def layer(self) -> str:
+        if self.suite in ("Script", "Manual"):
+            return self.suite
         return self.suite.split("_", 1)[0] if "_" in self.suite else ""
 
     @property
@@ -84,7 +116,12 @@ def parse_spec(path: Path) -> tuple[str, dict[str, Requirement]]:
         cells = split_md_row(line)
         if len(cells) >= 5 and REQ_ID.match(cells[0]):
             acs = {ch for ch in cells[2] if ch in CIRCLED}
-            reqs[cells[0]] = Requirement(cells[0], cells[3], max(len(acs), 1))
+            n = max((CIRCLED.index(ch) + 1 for ch in acs), default=1)
+            r = Requirement(cells[0], cells[3], n)
+            for m in DEFER_ITEM.finditer(cells[3]):
+                for ch in m.group(1):
+                    r.deferred[CIRCLED.index(ch) + 1] = m.group(2)
+            reqs[cells[0]] = r
         elif len(cells) >= 6 and EX_ID.match(cells[0]):
             reqs[cells[0]] = Requirement(cells[0], cells[4], 1, kind="EX")
     return version, reqs
@@ -108,6 +145,39 @@ def parse_xml(paths: list[Path]) -> list[TestRecord]:
     return records
 
 
+RESULT_MAP = {"PASS": "PASS", "通过": "PASS", "FAIL": "FAIL", "失败": "FAIL"}
+
+
+def parse_results(paths: list[Path]) -> list[TestRecord]:
+    """脚本 / 人工结果（.md 表格或 .tsv）→ TestRecord。"""
+    records = []
+    for p in paths:
+        lines = p.read_text(encoding="utf-8").splitlines()
+        if p.suffix == ".tsv":
+            table = [ln.split("\t") for ln in lines if ln.strip()]
+        else:
+            table = [split_md_row(ln) for ln in lines if ln.startswith("|") and not re.match(r"^\|[\s:|-]+\|$", ln)]
+        header = None
+        for row in table:
+            if header is None or ("需求" in row and "验收点" in row and "结果" in row):
+                if "需求" in row and "验收点" in row and "结果" in row:
+                    header = row
+                continue
+            cell = dict(zip(header, row))
+            method = cell.get("方式", "Script" if p.suffix == ".tsv" else "Manual")
+            layer = "Manual" if method in ("Manual", "人工") else "Script"
+            props = {"req": cell.get("需求", ""), "ac": cell.get("验收点", "")}
+            props["type"] = cell.get("类型") or ("M" if layer == "Manual" else "-")
+            if cell.get("数据集"):
+                props["dataset"] = cell["数据集"]
+            result = RESULT_MAP.get(cell.get("结果", "").strip().upper(), RESULT_MAP.get(cell.get("结果", "").strip(), "SKIP"))
+            evidence = cell.get("证据", "") or cell.get("检查", "")
+            rec = TestRecord(layer, evidence, result, props, p.as_posix())
+            rec.extra = "；".join(x for x in (cell.get("日期", ""), cell.get("备注", "")) if x)
+            records.append(rec)
+    return records
+
+
 def phase_matches(phase_cell: str, phase: str | None) -> bool:
     if not phase:
         return True
@@ -121,6 +191,8 @@ def main() -> int:
     ap.add_argument("--phase", default=None, help="只统计该阶段的需求与 EX 场景，如 P0")
     ap.add_argument("--out", type=Path, default=Path("build/trace"))
     ap.add_argument("--build-id", default=dt.date.today().isoformat())
+    ap.add_argument("--results", action="append", type=Path, default=[],
+                    help="脚本 / 人工结果文件（.md 表格或 .tsv），可多次给出，如 docs/manual-results.md")
     args = ap.parse_args()
 
     if not args.spec.exists():
@@ -128,6 +200,11 @@ def main() -> int:
         return 2
     version, reqs = parse_spec(args.spec)
     tests = parse_xml([p for p in args.xml if p.exists()])
+    missing = [p for p in args.results if not p.exists()]
+    if missing:
+        print(f"结果文件不存在：{missing}", file=sys.stderr)
+        return 2
+    tests += parse_results(args.results)
     args.out.mkdir(parents=True, exist_ok=True)
 
     rows, untraced = [], []
@@ -136,7 +213,7 @@ def main() -> int:
         req_list = [r.strip() for r in (t.props.get("req") or t.req_from_name).split(",") if r.strip()]
         ac_list = [a.strip() for a in t.props.get("ac", "").split(",") if a.strip()]
         ex_list = [e.strip() for e in t.props.get("ex", "").split(",") if e.strip()]
-        if not req_list and t.suite.split("_", 1)[-1] not in TOOL_SUITES:
+        if not req_list and t.suite.split("_", 1)[-1] not in TOOL_SUITES and t.layer not in ("Script", "Manual"):
             untraced.append(t)
         for r in req_list:
             if r in reqs:
@@ -153,7 +230,7 @@ def main() -> int:
             f"{t.layer}/{t.props.get('type', '')}", t.props.get("dataset", ""),
             t.props.get("rule", ""),  # TODO(Agent5)：设计章节可从 Doxygen @req 反查
             t.source,                  # TODO(Agent5)：GoogleTest XML 的 file 属性（1.15 已提供）
-            t.result, args.build_id, ",".join(ex_list),
+            t.result, args.build_id, "；".join(x for x in (",".join(ex_list), t.extra) if x),
         ])
 
     header = ["需求", "需求版本", "验收点", "测试编号", "GoogleTest 名称", "层级/类型", "测试数据集", "设计章节", "源文件", "最近结果", "构建号/日期", "备注"]
@@ -167,25 +244,41 @@ def main() -> int:
     gaps, failures = [], []
     with (args.out / "summary.md").open("w", encoding="utf-8") as f:
         f.write(f"# 追溯汇总（规格书 v{version}，阶段 {args.phase or '全部'}，{args.build_id}）\n\n")
-        f.write("| 需求 / 场景 | 阶段 | 验收点数 | 已覆盖验收点 | 测试数 | 通过数 | 状态 |\n|---|---|---|---|---|---|---|\n")
+        f.write("| 需求 / 场景 | 阶段 | 验收点数 | 已覆盖验收点 | 测试数 | 通过数 | 状态 | 推迟的验收点 |\n|---|---|---|---|---|---|---|---|\n")
         for rid, r in sorted(reqs.items()):
-            if not phase_matches(r.phase, args.phase):
-                continue
-            acs = covered_acs.get(rid, {})
-            n_cov = len([a for a in acs if not a.endswith(".AC?")]) if r.kind == "REQ" else len(acs)
+            if r.kind == "EX":
+                if not phase_matches(r.phase, args.phase):
+                    continue
+                in_phase = [1]
+                acs = covered_acs.get(rid, {})
+                n_cov = len(acs)
+            else:
+                in_phase = r.acs_in_phase(args.phase)
+                if not in_phase:
+                    continue
+                acs = covered_acs.get(rid, {})
+                n_cov = len({a for a in acs if a in {f"{rid}.AC{i}" for i in in_phase}})
+            n_ac = len(in_phase)
             n_pass = sum(1 for t in r.tests if t.result == "PASS")
-            ok = n_cov >= r.ac_count and r.tests and all(t.result == "PASS" for t in r.tests)
+            ok = n_cov >= n_ac and r.tests and all(t.result == "PASS" for t in r.tests)
             status = "完成" if ok else "未完成"
-            f.write(f"| {rid} | {r.phase} | {r.ac_count} | {n_cov} | {len(r.tests)} | {n_pass} | {status} |\n")
-            if n_cov < r.ac_count:
-                gaps.append(f"{rid}：{r.ac_count} 个验收点中只有 {n_cov} 个有测试")
+            deferred = "、".join(f"AC{i} → {ph}" for i, ph in sorted(r.deferred.items()))
+            f.write(f"| {rid} | {r.phase} | {n_ac} | {n_cov} | {len(r.tests)} | {n_pass} | {status} | {deferred} |\n")
+            if n_cov < n_ac:
+                missing_acs = [f"AC{i}" for i in in_phase if f"{rid}.AC{i}" not in acs] if r.kind == "REQ" else []
+                gaps.append(f"{rid}：{n_ac} 个本阶段验收点中只有 {n_cov} 个有测试" + (f"（缺 {'、'.join(missing_acs)}）" if missing_acs else ""))
             failures += [f"{rid}：{t.suite}.{t.name}" for t in r.tests if t.result == "FAIL"]
         f.write("\n## 没有测试的验收点\n\n" + ("\n".join(f"- {g}" for g in gaps) or "（无）") + "\n")
         f.write("\n## 没有需求编号的测试（工具类除外）\n\n" + ("\n".join(f"- {t.suite}.{t.name}" for t in untraced) or "（无）") + "\n")
         f.write("\n## 失败的测试\n\n" + ("\n".join(f"- {x}" for x in failures) or "（无）") + "\n")
+        pending = [t for t in tests if t.result == "SKIP"]
+        f.write("\n## 跳过 / 待执行 / 待评审（不算通过，相关需求状态为「未完成」）\n\n" +
+                ("\n".join(f"- [{t.layer}] {t.props.get('ac') or t.props.get('req') or '（无需求）'}：{t.name}" + (f"（{t.extra}）" if t.extra else "")
+                           for t in pending) or "（无）") + "\n")
 
     print(f"追溯表：{args.out / 'trace.csv'}；汇总：{args.out / 'summary.md'}")
-    print(f"缺口 {len(gaps)} 项，未标需求的测试 {len(untraced)} 个，失败 {len(failures)} 个")
+    n_pending = sum(1 for t in tests if t.result == "SKIP")
+    print(f"缺口 {len(gaps)} 项，未标需求的测试 {len(untraced)} 个，失败 {len(failures)} 个，跳过 / 待执行 {n_pending} 项")
     return 1 if (gaps or untraced or failures) else 0
 
 

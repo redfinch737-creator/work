@@ -8,8 +8,11 @@
 ///   354（无行情订阅，CON-07）、502 / 504（socket 断开 / 未连接，CON-02）、1100（TWS 与券商断开）、1101（恢复，数据丢失）、
 ///   1102（恢复，数据保留）、1300（TWS 改端口）、2104 / 2106 / 2158（仅提示）、2110（TWS 与券商断开，同 1100）、
 ///   10197（竞争会话，CON-07）。
-/// "券商拒单错误码"（§4.4 第 18 行）、"撤单被拒的错误码"（第 15 行）与"警告类错误码"（第 19 行）的具体取值规格书未列出，
-/// 见待澄清 Q-20；表外错误码的默认处理也在该问题中。
+/// "券商拒单错误码"（§4.4 第 18 行）、"撤单被拒的错误码"（第 15 行）与"警告类错误码"（第 19 行）的取值见 06 Q-20、IR-04：
+///   拒单 201 / 203 / 110 → {OrderReject, OrderInactiveAndAlert}；撤单被拒 161 / 10148 / 10147 → {CancelReject, UseLatestBrokerStatusLogOnly}；
+///   警告 399 / 2102 / 2109 / 2137 → {OrderWarning, WarnFlagAndAlert}；202（随撤单出现）→ {InfoOnly, LogOnly}。
+/// 表外错误码（06 Q-20）：{Unknown, LogAndAlert}，只记日志并告警，**不改变任何订单状态**。
+/// 162（06 Q-20）：消息含 "pacing"（不区分大小写）→ {Pacing, ThrottleBackoff}；否则 {MarketData, HistoricalDataError}。
 
 #include <cstdint>
 #include <span>
@@ -23,7 +26,9 @@ enum class IbErrorCategory : std::uint8_t {
   OrderReject,  ///< 拒单
   Pacing,       ///< 限速
   InfoOnly,     ///< 仅提示
-  Unknown,      ///< 表外错误码（默认处理待澄清 Q-20）
+  Unknown,      ///< 表外错误码（06 Q-20：只记日志并告警）
+  CancelReject, ///< 撤单被拒（§4.4 第 15 行；06 IR-04，追加在末尾）
+  OrderWarning, ///< 订单警告（§4.4 第 19 行；06 IR-04，追加在末尾）
 };
 
 enum class IbErrorAction : std::uint8_t {
@@ -38,7 +43,10 @@ enum class IbErrorAction : std::uint8_t {
   ThrottleBackoff,                   ///< 100 / 162(pacing)：限速退避（OMS-05、DAT-06）
   HistoricalDataError,               ///< 162（不含 pacing）：历史数据错误，按 DAT-03/04 处理
   LogOnly,                           ///< 2104/2106/2158：只记日志
-  LogAndAlert,                       ///< 表外错误码的暂定处理（待澄清 Q-20）
+  LogAndAlert,                       ///< 表外错误码：记日志 + 告警，不改变订单状态（06 Q-20）
+  OrderInactiveAndAlert,             ///< 201/203/110：订单 → Inactive、告警（§4.4 第 18 行；06 IR-04）
+  UseLatestBrokerStatusLogOnly,      ///< 161/10148/10147：以券商最新状态为准、只记录（§4.4 第 15 行；06 IR-04）
+  WarnFlagAndAlert,                  ///< 399/2102/2109/2137：加警告标记、告警（§4.4 第 19 行；06 IR-04）
 };
 
 struct IbErrorInfo {

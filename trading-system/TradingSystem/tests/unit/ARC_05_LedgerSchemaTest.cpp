@@ -48,7 +48,7 @@ TEST(Unit_ARC_05, T23_LedgerColumnsMatchCanonicalExportDefinition) {
                                                          "qty", "price", "commission", "layer"}));
   EXPECT_EQ(ColumnsOf("positions"),
             (std::vector<std::string>{"instrument", "class", "core", "swing", "intraday", "intraday_quota", "swing_cash",
-                                      "intraday_cash", "stop_anchor", "swing_entry"}));
+                                      "intraday_cash", "intraday_unsettled_cash", "stop_anchor", "swing_entry"}));  // 06 IR-03
   EXPECT_EQ(ColumnsOf("cash"), (std::vector<std::string>{"account_cash", "pending_buy_reservation", "borrowed"}));
 }
 
@@ -64,6 +64,7 @@ TEST(Unit_ARC_05, T24_LedgerMonetaryColumnsUseFixedPointTypes) {
   EXPECT_EQ(TypeOf("fills", "commission"), LedgerColumnType::FixedMoney);
   EXPECT_EQ(TypeOf("positions", "core"), LedgerColumnType::FixedQuantity);
   EXPECT_EQ(TypeOf("positions", "swing_cash"), LedgerColumnType::FixedMoney);
+  EXPECT_EQ(TypeOf("positions", "intraday_unsettled_cash"), LedgerColumnType::FixedMoney);  // 06 IR-03
   EXPECT_EQ(TypeOf("positions", "stop_anchor"), LedgerColumnType::FixedPrice);
   EXPECT_EQ(TypeOf("cash", "account_cash"), LedgerColumnType::FixedMoney);
   EXPECT_EQ(TypeOf("cash", "borrowed"), LedgerColumnType::FixedMoney);

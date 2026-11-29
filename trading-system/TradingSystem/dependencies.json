@@ -2,7 +2,7 @@
   "_comment": "NFR-07 依赖与许可登记（新增依赖须先登记许可）；NFR-01② 版本锁定。scripts/static_checks.py licenses 输出并检查本文件。",
   "dependencies": [
     { "name": "GoogleTest", "version": "1.15.2", "license": "BSD-3-Clause", "usedBy": "TradingTests", "source": "CMake FetchContent（Windows 可改 vcpkg）", "status": "已登记（规格书 NFR-07 列出）" },
-    { "name": "nlohmann/json", "version": "3.11.3", "license": "MIT", "usedBy": "TradingTests（Fake、TD-PF/TD-IB 读取）", "source": "CMake FetchContent", "status": "待 Agent1 确认登记（规格书未列出，见待澄清 Q-24）" },
+    { "name": "nlohmann/json", "version": "3.11.3", "license": "MIT", "usedBy": "TradingTests（Fake、TD-PF/TD-IB 读取）", "source": "CMake FetchContent", "status": "已确认（06-p0-clarifications Q-24）；只能被 TradingTests 使用" },
     { "name": "Qt", "version": "6.12.x", "license": "LGPLv3（动态链接）", "usedBy": "TradingApp", "source": "vcpkg 或 Qt 在线安装器", "status": "P0 未引入（本环境无 Qt）" },
     { "name": "SQLite", "version": "（vcpkg baseline 锁定）", "license": "Public Domain", "usedBy": "TradingInfra", "source": "vcpkg", "status": "P1a 引入" },
     { "name": "Protobuf", "version": "（与 TWS API 匹配）", "license": "BSD-3-Clause", "usedBy": "TradingInfra", "source": "vcpkg", "status": "P0 Windows 第 1 周（TWS 最小连接）" },

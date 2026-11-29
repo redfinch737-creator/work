@@ -71,6 +71,7 @@ TEST(Fault_TST_09, T01_DroppedAckLeadsToUnknownAfterTenSeconds) {
   ASSERT_TRUE(OrderStateMachine::Apply(rec, sent).ok());
   ASSERT_TRUE(clock.AdvanceBy(Seconds(10)).ok());
   EXPECT_EQ(counter.orderStatus, 0) << "回报被丢弃";
+  EXPECT_EQ(counter.executions, 0) << "kBrokerDropAck 同时丢弃该单的 execDetails（06 Fake 约定 #6）";
   EXPECT_EQ(faults.HitCount(fakes::fault::kBrokerDropAck), 1);
   OrderInput timeout;
   timeout.kind = OrderInputKind::AckTimeout;

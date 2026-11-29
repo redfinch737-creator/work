@@ -7,7 +7,7 @@
 /// - §4.1：层内卖出所得进入该层现金；层内买入只能用该层现金；层现金计入该标的所属类别，不计入 C 类。
 /// - PF-08①：成本价 = 券商平均成本，只用于显示与对账（本系统不计算，只保存券商给的值）。
 /// - PF-08②：止损锚点 = Core + Swing 的加权平均入场价；买入时按加权平均更新、卖出不变、不受再平衡基准影响。
-///           EX-PF-08：100 股锚点 200，买入 50 股 @300 → 233.33；卖出后不变。适用哪些买入见待澄清 Q-08。
+///           EX-PF-08：100 股锚点 200，买入 50 股 @300 → 233.33；卖出后不变。Core / Swing 层的任何买入都更新锚点，Intraday 层买入不更新（06 Q-08）。
 /// - PF-08③：Swing 入场价 = Swing 层加权平均买入价；从 Core 划给 Swing 的股数以划拨时刻最新价为入场价。
 /// - 日内额度 = 前一交易日收盘后 Intraday 层应有的股数（PF-07）；AS-01 未确认前日内层锁定为 0（PF-14，P1a 界面）。
 
@@ -20,7 +20,7 @@
 
 namespace ts {
 
-/// @brief 买入的来源（决定是否更新止损锚点，见待澄清 Q-08）。
+/// @brief 买入的来源（记账与日志用）。是否更新止损锚点按**层**决定（06 Q-08）：Core / Swing 层买入更新，Intraday 层不更新。
 enum class BuySource : std::uint8_t {
   Rebalance,       ///< 再平衡买入 Core（§4.2 第 4 行：锚点按加权平均更新）
   ManualToCore,    ///< 手动交易归层到 Core（PF-09①，P3b）
@@ -42,6 +42,7 @@ struct InstrumentPosition {
 
   Money swingCash{};          ///< Swing 层现金
   Money intradayCash{};       ///< Intraday 层现金（收盘结算后）
+  Money intradayUnsettledCash{};  ///< 当日 Intraday 层成交的现金净额（卖出 +、买入 −），收盘结算前不计入任何类别（PF-07、EX-PF-02）；可为负，但 intradayCash + intradayUnsettledCash ≥ 0（06 IR-03）
 
   std::optional<Price> stopAnchor;  ///< 止损锚点（PF-08②）；无 Core/Swing 持股时为空
   std::optional<Price> swingEntry;  ///< Swing 入场价（PF-08③）；无 Swing 持股时为空
@@ -61,32 +62,40 @@ std::int64_t SellableShares(const InstrumentPosition& p, Layer layer, std::int64
 
 /// @brief 记一笔买入成交到指定层。
 /// @details
-///   - Core / Swing 买入：按 Q-08 澄清结果决定是否更新止损锚点（新锚点 = (旧锚点 × 旧 Core+Swing 股数 + 价格 × 股数) ÷ 新股数，Price 精度 10⁻⁴、四舍五入远离零）；
-///   - Swing 买入：Swing 入场价按加权平均更新；扣减 Swing 层现金（层内买入只能用层现金，不足返回错误）；
-///   - Intraday 买入：扣减 Intraday 层现金（盘中现金差额不参与触发，PF-07）。
-/// @return 失败：InvalidArgument（qty ≤ 0、price ≤ 0）、IntradayLayerDisabled、InsufficientShares/InvalidArgument（层现金不足）
+///   - Core / Swing 买入：更新止损锚点（06 Q-08）：新锚点 = (旧锚点 × 旧 Core+Swing 股数 + 价格 × 股数) ÷ 新股数，
+///     一次计算、四舍五入远离零到 10⁻⁴；无锚点（Core + Swing 为 0）时锚点 = 成交价。Core 买入用自由现金（由调用方记账）；
+///   - Swing 买入：Swing 入场价按加权平均更新（同上公式）；扣减 Swing 层现金（层内买入只能用层现金，不足返回错误）；
+///   - Intraday 买入：可用 = intradayCash + intradayUnsettledCash，从 intradayUnsettledCash 扣（可变负，06 IR-03）；锚点不变。
+/// @return 失败：InvalidArgument（qty ≤ 0、price ≤ 0；层现金不足）、IntradayLayerDisabled（当天日内层禁用）
 /// @throws NumericError(Overflow)
 /// @req PF-08②③, §4.1, §4.2 第 4 行 @ex EX-PF-08
 Status ApplyBuyFill(InstrumentPosition& p, Layer layer, Quantity qty, Price price, BuySource source);
 
-/// @brief 记一笔卖出成交（从指定层扣股数）。止损锚点不变（PF-08②）；Swing/Intraday 卖出所得进入该层现金（§4.1）；
+/// @brief 记一笔卖出成交（从指定层扣股数）。止损锚点不变（PF-08②），Core + Swing 卖到 0 时清空（只剩小数股时保留，06 Q-08）；
+///        Swing 卖出所得进入 Swing 层现金，Swing 卖到 0 时入场价清空（06 Q-09）；Intraday 卖出所得进入 intradayUnsettledCash（06 IR-03）；
 ///        Core 卖出所得进入自由现金（不在本结构内，由调用方记账）。
 /// @return 失败：InvalidArgument、InsufficientShares（超过该层整数股；Core 的小数部分不可卖）
 /// @throws NumericError(Overflow)
 /// @req PF-08②, §4.1 @ex EX-PF-01, EX-PF-08（卖出后锚点不变）, EX-PF-15
 Status ApplySellFill(InstrumentPosition& p, Layer layer, Quantity qty, Price price);
 
-/// @brief 从 Core 划给 Swing（PF-14 拖动，P1a 界面）：记录 Swing 入场价（PF-08③，划拨时刻最新价；已有 Swing 持股时的合并方式见待澄清 Q-09）。
-/// @return 失败：InvalidArgument（非整数股、≤ 0）、InsufficientShares（Core 整数股不足）
+/// @brief 从 Core 划给 Swing（PF-14 拖动，P1a 界面）：Swing 入场价按股数加权平均（划拨股数以划拨时刻最新价计，06 Q-09）；
+///        Swing 原为 0 时入场价 = 划拨价；止损锚点不变（Core + Swing 总数不变）。
+/// @return 失败：InvalidArgument（股数 ≤ 0、价格 ≤ 0）、InsufficientShares（Core 整数股不足）
 /// @req PF-08③
 Status TransferCoreToSwing(InstrumentPosition& p, std::int64_t shares, Price latestPrice);
 
 /// @brief 再平衡完成或对账后，用券商口径更新成本价（PF-08①、PF-08.AC2）。只保存，不计算。
 void SetBrokerAverageCost(InstrumentPosition& p, std::optional<Price> brokerAvgCost) noexcept;
 
-/// @brief 止损价（方式①）= 锚点 × (1 − Z)（§4.2 第 2 行）。
-/// @return 无锚点时 NotFound。价格取整到 10⁻⁴（四舍五入远离零）；按最小价位取整的规则见待澄清 Q-08（EX-PF-08 写的是 221.67）。
-/// @req PF-08②, RSK-01（P3a 使用）@ex EX-PF-08（233.33 × 0.95）
-Result<Price> StopPriceFromAnchor(const InstrumentPosition& p, Ratio stopLossPct);
+/// @brief 日内现金结算（§4.5 h 交易日切换，美东 04:00；P4 的日内模块调用，P0 只提供函数，06 IR-03）：
+///        intradayCash += intradayUnsettledCash；intradayUnsettledCash = 0。@throws NumericError(Overflow)
+void SettleIntradayCash(InstrumentPosition& p);
+
+/// @brief 止损价 = 锚点 × (1 − Z) 的精确值，一次向上取整到最小价位（06 Q-08；本系统止损单都是卖出止损）。
+/// @param minTick 合约主数据的最小价位；缺省 = 按精确值推断：≥ 1 美元 → 0.01，< 1 美元 → 0.0001（06 IR-06，用精确值与 1 比较）
+/// @return 失败：NotFound（无锚点）、InvalidArgument（stopLossPct < 0 或 ≥ 1；minTick ≤ 0）
+/// @req PF-08②, RSK-01（P3a 使用）@ex EX-PF-08（233.3333 × 0.95 = 221.666635 → 221.67）
+Result<Price> StopPriceFromAnchor(const InstrumentPosition& p, Ratio stopLossPct, std::optional<Price> minTick = std::nullopt);
 
 }  // namespace ts

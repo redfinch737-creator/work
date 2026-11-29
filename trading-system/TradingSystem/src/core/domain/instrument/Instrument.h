@@ -3,7 +3,7 @@
 /// @brief 合约主数据（ARC-07①）与内存目录 InstrumentCatalog。
 ///
 /// 规则（ARC-07①）：主键 = IBKR conId；保存证券类型、交易所、主交易所、最小价位、交易时段、代码变更；
-/// VIX 等指数须 secType=IND、exchange=CBOE。同名代码、不同交易所的两个合约不得混淆（ARC-07.AC2）。
+/// 指数须 secType=IND、exchange 按合约明细（不得为空或 SMART，VIX = CBOE，06 Q-31）。同名代码、不同交易所的两个合约不得混淆（ARC-07.AC2）。
 
 #include <compare>
 #include <cstdint>
@@ -52,7 +52,8 @@ struct Instrument {
 
 /// @brief 合约主数据校验。
 /// @return 失败：InvalidArgument —— conId ≤ 0、symbol 为空、指数 secType 不是 IND、指数缺 exchange、币种非 USD。
-///         指数 exchange 的具体取值规则（是否一律 CBOE）见 p0-worklist 待澄清 Q-31，在澄清前只检查"非空"。
+///         06 Q-31：指数须 secType = IND，exchange 按合约明细且不得为空或 SMART，VIX 须为 CBOE；
+///         被误标为 STK、挂在 CBOE 上的已知 CBOE 指数代码（VIX、SPX）同样拒绝（同名股票挂在其他交易所不受影响）。
 /// @req ARC-07①, DAT-11.AC2（P1b 复用）
 Status ValidateInstrument(const Instrument& instrument);
 

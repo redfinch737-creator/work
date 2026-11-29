@@ -18,12 +18,22 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $env:LLVM_PROFILE_FILE = (Join-Path (Resolve-Path $out) 'tests-%p.profraw')
 & build\windows-clangcl-coverage\tests\TradingTests.exe --gtest_filter='Unit_*:Int_*'
 llvm-profdata merge -sparse (Get-ChildItem "$out\tests-*.profraw").FullName -o "$out\tests.profdata"
+# 文件级排除（coverage-exclusions.txt，每行 "<正则>  # 理由"）
+$ignore = '(_deps|tests)[\\/]'
+$extra = Get-Content coverage-exclusions.txt | Where-Object { $_ -notmatch '^\s*#' -and $_.Trim() } | ForEach-Object { ($_ -replace '\s*#.*$', '') -replace '/', '[\\/]' }
+if ($extra) { $ignore = $ignore + '|' + ($extra -join '|') }
 llvm-cov report build\windows-clangcl-coverage\tests\TradingTests.exe -instr-profile="$out\tests.profdata" `
-  -ignore-filename-regex='(_deps|tests)[\\/]' -show-branch-summary src\core\domain src\core\app | Tee-Object "$out\summary.txt"
+  -ignore-filename-regex=$ignore -show-branch-summary src\core\domain src\core\app | Tee-Object "$out\summary.txt"
 llvm-cov show build\windows-clangcl-coverage\tests\TradingTests.exe -instr-profile="$out\tests.profdata" `
-  -ignore-filename-regex='(_deps|tests)[\\/]' -show-branches=count -format=html -output-dir="$out\html" src\core\domain src\core\app
+  -ignore-filename-regex=$ignore -show-branches=count -format=html -output-dir="$out\html" src\core\domain src\core\app
+llvm-cov export build\windows-clangcl-coverage\tests\TradingTests.exe -instr-profile="$out\tests.profdata" `
+  -ignore-filename-regex=$ignore -format=lcov src\core\domain src\core\app | Out-File -Encoding utf8 "$out\lcov.info"
+# 门槛（TST-01、06 Q-30）：扣除 TS_COV_EXCL 标记行后行覆盖 100%（本环境未验证 Windows 路径归一化）
+python scripts\coverage_gate.py "$out\lcov.info" --root .
+$gateRc = $LASTEXITCODE
 
 if (-not $SkipLineCoverage) {
   # VS 自带行覆盖率（需 RT-17 确认工具名称与版本）
   Microsoft.CodeCoverage.Console collect build\windows-msvc\tests\Debug\TradingTests.exe --output "$out\line-coverage.cobertura.xml" --output-format cobertura
 }
+exit $gateRc

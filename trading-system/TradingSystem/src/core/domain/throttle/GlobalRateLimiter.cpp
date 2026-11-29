@@ -2,7 +2,7 @@
 
 namespace ts {
 
-// P0 骨架（OMS-05 在 P3a 实现）
+// OMS-05 推迟到 P3a（ARC-07⑤ 在 P0 只要求接口）：以下为骨架，Submit / Drain / DiscardQueued 不做任何事。
 GlobalRateLimiter::GlobalRateLimiter(RateLimiterConfig config) : config_(config) {}
 std::uint64_t GlobalRateLimiter::Submit(ThrottledMessage /*message*/) { return 0; }
 std::vector<ThrottledMessage> GlobalRateLimiter::Drain(TimestampUtc /*now*/) { return {}; }

@@ -48,7 +48,7 @@ struct MemberPlanDetail {
   Money coreTargetRaw{};         ///< PF-10③：memberTarget − nonCoreValue（可能为负）
   Money coreTargetFinal{};       ///< PF-10③：负值取 0 并在同类其他标的中按权重扣减之后
   Quantity currentCore{};
-  std::optional<Quantity> realDelta;  ///< PF-10④ 实数差额 d（Quantity 精度显示用；取整用精确有理数，见待澄清 Q-07）
+  std::optional<Quantity> realDelta;  ///< PF-10④ 实数差额 d（Quantity 精度显示用；取整用精确有理数，06 Q-07；价格不可用于下单时为空）
   std::int64_t plannedShares{0};      ///< 带符号：买为正、卖为负、不下单为 0
   std::vector<PlanReason> reasons;    ///< 该成员未下单或未完全达标的原因
   std::string note;                   ///< 如 CASH 提升到现金缓冲的说明（PF-05.AC3）

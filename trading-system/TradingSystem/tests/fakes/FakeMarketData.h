@@ -1,6 +1,7 @@
 #pragma once
 /// @file FakeMarketData.h
 /// @brief Fake 实时行情（ARC-02、CON-07、DAT-15、RSK-08）：记录订阅请求；测试直接注入报价、行情类型与错误码。
+///        注入是同步的（不经时钟、不受故障注入影响，06 第二轮 Fake 约定），因此构造参数 clock / faults 目前不使用（为 P1a 的定时轮询保留签名）。
 
 #include <cstdint>
 #include <map>
@@ -34,8 +35,6 @@ class FakeMarketData final : public IMarketDataFeed {
   [[nodiscard]] std::vector<int> MarketDataTypeRequests() const;     ///< CON-07：应为 {1}
 
  private:
-  FakeClock& clock_;
-  FaultRegistry* faults_;
   IMarketDataListener* listener_{nullptr};
   SubscriptionId nextId_{1};
   std::map<SubscriptionId, InstrumentId> subscriptions_;

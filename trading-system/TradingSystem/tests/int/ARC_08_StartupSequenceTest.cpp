@@ -151,3 +151,30 @@ TEST(Int_ARC_08, T07_ReplaySkipsCon04AndLiveConfirmation) {
   EXPECT_TRUE(f.lock.Held());
   EXPECT_EQ(f.Marker(), std::optional<std::string>("running"));
 }
+
+TEST(Int_ARC_08, T08_ModeConflictUsesTradingConfigMode) {
+  // 06 C-04 算例：c.mode = Live、c.connection.mode = Paper、U0000001、7496 → 按 Live 处理（要求后 4 位确认，CON-04① 用 Live 校验）
+  Trace({.req = "ARC-06,CON-04", .ac = "ARC-06.AC1,CON-04.AC1", .type = 'I'});
+  TradingConfig c = Config(RunMode::Live, "U0000001", 7496);
+  c.connection.mode = RunMode::Paper;
+  {
+    StartupFixture f;
+    const auto r = f.startup.Run(c, std::nullopt);
+    ASSERT_FALSE(r.ok());
+    EXPECT_EQ(r.error().code, ErrorCode::LiveConfirmationRequired);
+  }
+  {
+    StartupFixture f;
+    const auto r = f.startup.Run(c, std::string_view("0001"));
+    ASSERT_TRUE(r.ok()) << r.error().message;
+    EXPECT_EQ(r.value().mode, RunMode::Live);
+    EXPECT_EQ(f.events.Count(app::AppEventKind::AccountModeMismatch), 0u);
+  }
+  // 反方向：c.mode = Paper、connection.mode = Live、DU0000001、7497 → 按 Paper 校验通过，不要求确认
+  TradingConfig p = Config(RunMode::Paper, "DU0000001", 7497);
+  p.connection.mode = RunMode::Live;
+  StartupFixture f;
+  const auto r = f.startup.Run(p, std::nullopt);
+  ASSERT_TRUE(r.ok()) << r.error().message;
+  EXPECT_EQ(r.value().mode, RunMode::Paper);
+}

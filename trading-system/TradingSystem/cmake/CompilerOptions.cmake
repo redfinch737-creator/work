@@ -22,11 +22,6 @@ function(ts_apply_common_options target)
     if(TS_WARNINGS_AS_ERRORS)
       target_compile_options(${target} PRIVATE -Werror)
     endif()
-    # P0 骨架阶段临时措施：空实现尚未使用构造函数保存的依赖，clang 会报 -Wunused-private-field。
-    # 实现阶段（Agent3 下一步）完成后删除本段（追踪：domain/common/Stub.h 不再被包含时一并删除）。
-    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-      target_compile_options(${target} PRIVATE -Wno-unused-private-field)
-    endif()
   endif()
 
   if(TS_ENABLE_COVERAGE)

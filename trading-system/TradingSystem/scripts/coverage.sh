@@ -40,6 +40,12 @@ srcs=("${root}/src/core/domain" "${root}/src/core/app")
 "${LLVM_COV}" export "${bdir}/tests/TradingTests" -instr-profile="${out}/tests.profdata" \
   -ignore-filename-regex="${ignore}" -summary-only "${srcs[@]}" > "${out}/summary.json"
 
+"${LLVM_COV}" export "${bdir}/tests/TradingTests" -instr-profile="${out}/tests.profdata" \
+  -ignore-filename-regex="${ignore}" -format=lcov "${srcs[@]}" > "${out}/lcov.info"
+
 echo "覆盖率报告：${out}/summary.txt、${out}/html/index.html"
-echo "门槛（TST-01）：领域层与应用层行覆盖 100%；分支覆盖 领域层 ≥ 90%、应用层 ≥ 85%（P0 骨架阶段不判定）。"
-exit "${test_rc:-0}"
+# 门槛（TST-01、06 Q-30）：行覆盖 100%（扣除 TS_COV_EXCL 标记行）；分支覆盖只报告
+gate_rc=0
+python3 scripts/coverage_gate.py "${out}/lcov.info" --root "${root}" | tee "${out}/gate.txt" || gate_rc=${PIPESTATUS[0]}
+if [[ "${test_rc:-0}" -ne 0 ]]; then exit "${test_rc}"; fi
+exit "${gate_rc}"

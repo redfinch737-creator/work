@@ -7,7 +7,7 @@
 /// 2. 唯一例外：ARC-05 规定定点数溢出 / 除零"抛出领域异常"，见 NumericError.h；
 ///    异常在应用层边界由 app::CalculationGuard 捕获并转换为 ErrorCode::CalculationAborted、
 ///    "计算错误"事件与自动交易暂停。
-/// 3. P0 骨架中尚未实现的函数返回 ErrorCode::NotImplemented（或在不返回 Result 的函数中返回默认值）。
+/// 3. 明确推迟到后续阶段的接口返回 ErrorCode::NotImplemented（注释写明阶段；P0 中只有 DAT-12 的 ReduceBudget，P1b）。
 /// 4. Result 标注 [[nodiscard]]，忽略返回值会产生编译警告（工程默认警告即错误）。
 ///
 /// 用法：
@@ -37,7 +37,7 @@ struct Error {
 /// @brief 构造 Error 的便捷函数。
 inline Error MakeError(ErrorCode code, std::string message = {}) { return Error{code, std::move(message)}; }
 
-/// @brief 空实现统一返回的错误。@param where 函数名，便于定位。
+/// @brief 推迟到后续阶段的接口统一返回的错误。@param where 函数名与阶段，便于定位。
 inline Error NotImplementedError(std::string_view where) {
   return Error{ErrorCode::NotImplemented, std::string("not implemented: ") + std::string(where)};
 }

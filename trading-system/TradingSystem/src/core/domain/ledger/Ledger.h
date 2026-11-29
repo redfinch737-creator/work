@@ -9,10 +9,12 @@
 ///      排序键 = order_id 升序
 ///   2. fills：order_id,fill_seq,exec_id,time_utc,instrument,side,qty,price,commission,layer
 ///      排序键 = (order_id, fill_seq) 升序；fill_seq = 该订单内按记账顺序从 1 编号
-///   3. positions：instrument,class,core,swing,intraday,intraday_quota,swing_cash,intraday_cash,stop_anchor,swing_entry
+///   3. positions：instrument,class,core,swing,intraday,intraday_quota,swing_cash,intraday_cash,intraday_unsettled_cash,stop_anchor,swing_entry
+///      （intraday_unsettled_cash 由 06 IR-03 增加）
 ///      排序键 = instrument(conId) 升序
 ///   4. cash：account_cash,pending_buy_reservation,borrowed
-/// - 定点数用 Fixed::ToString（固定小数位）；可空字段为空串；布尔为 0/1；时间为 ToIso8601；枚举为 ToString 的英文名。
+/// - 定点数用 Fixed::ToString（固定小数位）；可空字段为空串；布尔为 0/1；时间为 ToIso8601；枚举为 ToString 的英文名
+///   （source 列 = ToString(OrderSource)，如 Rebalance，06 C-03）。
 /// - **账本中没有 double 字段**（ARC-05.AC3）：LedgerColumns() 列出全部列及其类型，测试断言其中无 Double。
 
 #include <cstdint>

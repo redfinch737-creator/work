@@ -1,7 +1,8 @@
 # TST-01① 覆盖率排除清单（文件级）。每行："<文件路径正则>  # 理由"。须有 Agent1 评审记录。
 # 行级排除（不可达代码，全项目合计 ≤ 30 处）在源码中用标记：  // TS_COV_EXCL(<理由>)
-#   注意：llvm-cov 没有源码内排除标记（RT-17 初步结论，见 docs/p0-worklist.md §6），
-#   行级标记由覆盖率门槛检查脚本（P0 实现阶段补 scripts/coverage_gate.py）从未覆盖行中扣除并统计总数。
+#   llvm-cov 没有源码内排除标记（RT-17，见 docs/p0-worklist.md §6），行级标记由 scripts/coverage_gate.py
+#   从 llvm-cov export 的未覆盖行中扣除并统计总数（06 Q-30：标记 ≤ 30 处、理由非空；多余标记只提示）。
 #
-# P0 骨架阶段：以下文件为"骨架空实现辅助"，实现阶段删除，不计入排除额度。
-src/core/domain/common/Stub\.h  # P0 骨架专用宏，实现完成后删除
+# 文件级排除（P0 实现阶段，2026-11-29，Agent3；待 Agent1 评审）：
+src/core/domain/throttle/GlobalRateLimiter\.cpp  # OMS-05 推迟到 P3a（ARC-07⑤ 在 P0 只要求接口），P0 只有空骨架、无测试；P3a 实现时删除本行
+src/core/domain/marketdata/MarketDataLineAllocator\.cpp  # DAT-12 推迟到 P1b（06 Q-25），P0 只有空骨架、无测试；P1b 实现时删除本行

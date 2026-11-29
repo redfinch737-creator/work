@@ -21,7 +21,7 @@ const app::AppEvent* FirstOf(const fakes::FakeAppEventSink& s, app::AppEventKind
   return nullptr;
 }
 
-/// EX-PF-07 变体（三类同涨 12%）：40,000/30,000/30,000 → 44,800/33,600/33,600；Actual 仍 40/30/30、各成员都在目标 → 计划为空。
+/// EX-PF-07（v1.2.3，06 C-01：三类同涨 12%）：40,000/30,000/30,000 → 44,800/33,600/33,600；Actual 仍 40/30/30、各成员都在目标 → 计划为空。
 /// 盈亏 4,800 ÷ 当前 44,800 = 10.71% ≥ 10%（规格书 PF-06② 口径：相对**当前**市值）→ 三类盈亏触发器都命中。
 void LoadUp12Percent(TestStateProvider& st) {
   PortfolioSnapshot& s = st.snapshot;
@@ -89,17 +89,17 @@ void LoadQ16b(TestStateProvider& st) {
 
 }  // namespace
 
-TEST(Unit_PF_20, T15_ExPf07ThreeClassesUp10PercentExactNumbers) {
+TEST(Unit_PF_20, T15_ExPf07TenPercentRiseDoesNotTrigger) {
+  // 需复核（06 C-01 需求变更）：EX-PF-07 的反例——三类同涨 10%（TD-PF-08，基准 40,000/30,000/30,000）：盈亏 4,000 < 当前 44,000 × 10%
+  // = 4,400 → 盈亏触发器不命中；Actual 仍 40/30/30 → 权重偏离不命中 → 不计算计划、事件 0、日志 0、基准不变
   Trace({.req = "PF-20,PF-06", .ac = "PF-20.AC4", .ex = "EX-PF-07", .dataset = "TD-CAL-01,TD-PF-08", .rule = "§4.3#4", .type = 'U'});
-  GTEST_SKIP() << "等待澄清 C-01：EX-PF-07 的 40,000→44,000（+10%）在 PF-06② '≥ 当前市值 × Y' 口径下 4,000 < 4,400，不会触发；"
-                  "规则 4 的行为已由 T16（+12% 变体）覆盖。断言代码保留于下方";
-  // MonitorFixture f(Utc(2026, 3, 10, 14, 59));
-  // ASSERT_TRUE(f.LoadSample("TD-PF/td-pf-08-all-classes-up.json", Values(400'000'000, 300'000'000, 300'000'000)));
-  // ASSERT_TRUE(f.BarClose(Utc(2026, 3, 10, 15, 0)).ok());
-  // EXPECT_EQ(f.events.Count(app::AppEventKind::EmptyPlanBaselineReset), 1u);
-  // EXPECT_EQ(f.monitor->ProposalsPublished(), 0u);
-  // EXPECT_EQ(f.state.resetCount, 1);
-  // EXPECT_EQ(f.state.lastReset->classValue, Values(440'000'000, 330'000'000, 330'000'000));
+  MonitorFixture f(Utc(2026, 3, 10, 14, 59));
+  ASSERT_NE(f.calendar, nullptr);
+  ASSERT_TRUE(f.LoadSample("TD-PF/td-pf-08-all-classes-up.json", Values(400'000'000, 300'000'000, 300'000'000)));
+  ASSERT_TRUE(f.BarClose(Utc(2026, 3, 10, 15, 0)).ok());
+  EXPECT_EQ(f.state.resetCount, 0);
+  EXPECT_EQ(f.events.Count(app::AppEventKind::EmptyPlanBaselineReset), 0u);
+  EXPECT_EQ(f.monitor->ProposalsPublished(), 0u);
 }
 
 TEST(Unit_PF_20, T16_EmptyPlanAfterPnLTriggerResetsBaselineAndEmitsNoEvent) {
@@ -116,6 +116,8 @@ TEST(Unit_PF_20, T16_EmptyPlanAfterPnLTriggerResetsBaselineAndEmitsNoEvent) {
   ASSERT_TRUE(f.state.lastReset.has_value());
   EXPECT_EQ(f.state.lastReset->at, t);
   EXPECT_EQ(f.state.lastReset->classValue, Values(448'000'000, 336'000'000, 336'000'000));
+  // 06 Q-16b / IR-02：触发本次计算的三个盈亏键进入冷却
+  for (const auto cls : kAllClasses) EXPECT_TRUE(f.suppressor->InCooldown(SuppressionKey{"pnl", cls}, t + Minutes(1))) << ToString(cls);
   ASSERT_TRUE(f.BarClose(t + Minutes(1)).ok());
   EXPECT_EQ(f.state.resetCount, 1) << "重置后盈亏归零，不再触发";
   EXPECT_EQ(f.monitor->ProposalsPublished(), 0u);

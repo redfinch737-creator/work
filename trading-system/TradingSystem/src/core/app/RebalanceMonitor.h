@@ -11,8 +11,9 @@
 /// 5. 若有 Emit 的命中：本分钟内**合并为一个事件**（EVT-08①；P0 只在本次评估内合并）——
 ///    CheckNetLiquidationDeviation（PF-08⑤，失败 → NetLiqDeviationAlert，不生成计划）→ RebalancePlanner::Compute
 ///    （经 CalculationGuard，ARC-05）→
-///    a. 计划为空（PF-20 规则 4）→ 发布 EmptyPlanBaselineReset，调用 provider.ResetBaseline；不生成事件（是否同时冷却见待澄清 Q-16b）；
-///    b. 计划中有 unreachable 类别（PF-10③）→ 发布 ClassUnreachable，suppressor.PauseClass（规则 7）；
+///    a. 计划为空（PF-20 规则 4）→ 发布 EmptyPlanBaselineReset，调用 provider.ResetBaseline（基准 = 当前类别市值、时刻 = 本次评估）；
+///       不生成事件；并调用 suppressor.OnEmptyPlan 让各 Emit 命中的键进入冷却（06 Q-16b、IR-02）；
+///    b. 计划中有 unreachable 类别（PF-10③）→ 每类发布 1 条 ClassUnreachable，suppressor.PauseClass（规则 7；可与 a 叠加）；
 ///    c. 计划非空 → 分配事件编号，发布 RebalanceProposal，对每个 Emit 命中调用 suppressor.OnEventRaised。
 /// 事件结束（同意 / 否决 / 超时 / 作废）由调用方转给 OnEventClosed（P3b 起由 EVT 模块调用）。
 
@@ -71,7 +72,7 @@ class RebalanceMonitor {
 
  private:
   const ITradingCalendar& calendar_;
-  IClock& clock_;
+  [[maybe_unused]] IClock& clock_;  // 构造参数按 P0 接口保留；P0 逻辑一律以 barCloseTime / 事件时刻为准（ARC-04 回放一致）
   IAppEventSink& events_;
   CalculationGuard& guard_;
   TriggerSet& triggers_;

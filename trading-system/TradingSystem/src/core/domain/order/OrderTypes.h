@@ -22,6 +22,10 @@ using OrderId = std::int64_t;
 /// @brief 指令来源码（OMS-01）。A = 策略自动，R = 再平衡，M = 本系统界面手动，P = 保护单，F = 日内回补义务单。
 enum class OrderSource : char { Auto = 'A', Rebalance = 'R', Manual = 'M', Protective = 'P', IntradayObligation = 'F' };
 
+/// @brief 来源的英文名（与枚举符号同名：Auto / Rebalance / Manual / Protective / IntradayObligation），
+///        用于规范化账本导出的 source 列（06 C-03）。来源码字符（'R' 等）只用于 orderRef（OMS-04）。
+std::string_view ToString(OrderSource s) noexcept;
+
 /// @brief orderRef = "PPQ-{来源码}-{本地编号}"（OMS-04）。例：FormatOrderRef(Rebalance, 1234) = "PPQ-R-1234"。
 std::string FormatOrderRef(OrderSource source, OrderId localId);
 

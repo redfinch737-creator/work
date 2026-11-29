@@ -18,6 +18,7 @@ using namespace ts;
 using ts::testing::ReadTestDataFile;
 using ts::testing::TestDataDir;
 using ts::testing::Trace;
+using ts::testing::VerifyManifestText;
 
 namespace {
 
@@ -82,19 +83,28 @@ TEST(Unit_TST_07, T03_EachManifestDigestMatchesContent) {
 }
 
 TEST(Unit_TST_07, T04_TamperedCopyIsDetected) {
-  // 在内存中篡改一个副本（不改 testdata）：摘要必须与清单不同。校验函数的纯函数版本见接口变更请求 IR-05（可选）。
+  // 06 IR-05：用校验器的纯函数版本 VerifyManifestText 验证校验器本身——reader 对 TD-PF-01 返回内存中的篡改副本（不改 testdata）
   Trace({.req = "TST-07", .ac = "TST-07.AC1", .dataset = "TD-PF-01", .type = 'I'});
-  const auto entries = ManifestEntries();
   const std::string path = "TD-PF/td-pf-01-regular.json";
-  ASSERT_EQ(entries.count(path), 1u);
-  auto content = ReadTestDataFile(path);
-  ASSERT_TRUE(content.ok());
-  std::string tampered = content.value();
-  const auto pos = tampered.find("\"15850\"");
-  ASSERT_NE(pos, std::string::npos);
-  tampered.replace(pos, 7, "\"15851\"");
-  EXPECT_EQ(Sha256Hex(content.value()), entries.at(path));
-  EXPECT_NE(Sha256Hex(tampered), entries.at(path));
+  ASSERT_EQ(ManifestEntries().count(path), 1u);
+  const auto manifest = ReadTestDataFile("MANIFEST.sha256");
+  ASSERT_TRUE(manifest.ok());
+  const auto original = [](std::string_view rel) { return ReadTestDataFile(rel); };
+  const Status clean = VerifyManifestText(manifest.value(), original);
+  EXPECT_TRUE(clean.ok()) << (clean.ok() ? "" : clean.error().message);
+  const auto tampering = [&](std::string_view rel) -> Result<std::string> {
+    auto content = ReadTestDataFile(rel);
+    if (!content || rel != path) return content;
+    std::string tampered = content.value();
+    const auto pos = tampered.find("\"15850\"");
+    if (pos == std::string::npos) return MakeError(ErrorCode::NotFound, "sample value not found");
+    tampered.replace(pos, 7, "\"15851\"");
+    return tampered;
+  };
+  const Status s = VerifyManifestText(manifest.value(), tampering);
+  ASSERT_FALSE(s.ok());
+  EXPECT_EQ(s.error().code, ErrorCode::InvalidArgument);
+  EXPECT_NE(s.error().message.find(path), std::string::npos) << "message 须列出被篡改的路径";
 }
 
 TEST(Unit_TST_07, T05_TestDataContainsOnlyPlaceholderAccounts) {

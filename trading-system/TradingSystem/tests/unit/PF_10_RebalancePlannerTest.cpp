@@ -110,9 +110,8 @@ TEST(Unit_PF_10, T12_TdPf12SwingLayerCashPlanEmpty) {
 
 TEST(Unit_PF_10, T13_TdPf13IntradaySoldPlanEmpty) {
   Trace({.req = "PF-10,PF-07", .ac = "PF-10.AC1", .ex = "EX-PF-02", .dataset = "TD-PF-13", .type = 'U'});
-  GTEST_SKIP() << "等待接口变更 IR-03（盘中未结算的日内现金差额字段）；断言代码保留于下方";
-  // 接口就绪后：在 LoadTdPf 中把 positions[].intraday_unsettled_cash 写入新字段，然后删除本 SKIP：
-  // RunTdPf("TD-PF/td-pf-13-intraday-quota-sold.json");
+  // 06 IR-03：LoadTdPf 把 positions[].intraday_unsettled_cash 写入 InstrumentPosition::intradayUnsettledCash
+  RunTdPf("TD-PF/td-pf-13-intraday-quota-sold.json");
 }
 
 TEST(Unit_PF_10, T14_TdPf14NetLiqDeviationNoPlan) {

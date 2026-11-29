@@ -5,3 +5,4 @@ FakeSecretStore|secrets_  # ISecretStore 的 Fake 实现与其内部容器
 ^(src/core/domain/ports/ISecretStore\.h|tests/fakes/FakeMiscPorts\.(h|cpp)):\d+:.*\bsecret\b  # ISecretStore::Put 的参数名 secret（接口签名）
 IsForbiddenSecretKey  # ACC-03 禁止字段检查函数本身
 ^src/core/domain/config/(ConfigCodec|TradingConfig)\.h:\d+:\s*///.*ACC-03  # 文档注释：说明 ACC-03 禁止的字段名
+^src/core/domain/config/ConfigCodec\.cpp:\d+:.*kForbiddenSecretWords  # ACC-03.AC1 禁止字段检查所需的关键字表本身（IsForbiddenSecretKey 的实现）

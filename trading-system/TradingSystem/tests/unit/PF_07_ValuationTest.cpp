@@ -113,11 +113,14 @@ TEST(Unit_PF_07, T03_IntradaySoldStillCountsQuotaTimesPrice) {
 
 TEST(Unit_PF_07, T04_IntradayUnsettledCashExcludedFromAllClasses) {
   Trace({.req = "PF-07", .ac = "PF-07.AC1", .ex = "EX-PF-02", .dataset = "TD-PF-13", .rule = "§4.1", .type = 'U'});
-  GTEST_SKIP() << "等待接口变更 IR-03：快照需能表示盘中未结算的日内现金差额（TD-PF-13 positions[].intraday_unsettled_cash）";
-  // auto s = LoadTdPf("TD-PF/td-pf-13-intraday-quota-sold.json");   // 加载器需把该字段写入 IR-03 的新字段
-  // const auto v = ValuePortfolio(s.value().input.snapshot);
-  // EXPECT_TRUE(CompareValuation(s.value().json.at("expected").at("valuation"), v.value()).empty());
-  // EXPECT_FALSE(Triggers5pp(v.value()));
+  // 06 IR-03：TD-PF-13 positions[].intraday_unsettled_cash → InstrumentPosition::intradayUnsettledCash
+  auto s = LoadTdPf("TD-PF/td-pf-13-intraday-quota-sold.json");
+  ASSERT_TRUE(s.ok()) << s.error().message;
+  const auto v = ValuePortfolio(s.value().input.snapshot);
+  ASSERT_TRUE(v.ok()) << v.error().message;
+  const auto diffs = CompareValuation(s.value().json.at("expected").at("valuation"), v.value());
+  EXPECT_TRUE(diffs.empty()) << Join(diffs);
+  EXPECT_FALSE(Triggers5pp(v.value()));
 }
 
 TEST(Unit_PF_07, T05_IntradayLayerDisabledWhenStartedAfterOpenWithoutSnapshot) {

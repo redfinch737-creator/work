@@ -66,7 +66,9 @@ TEST(Unit_PF_08, T03_IntradayRebuyDoesNotChangeAnchor) {
   ASSERT_TRUE(ApplyBuyFill(p, Layer::Intraday, Shares(20), Px(260), BuySource::IntradayRebuy).ok());
   EXPECT_EQ(*p.stopAnchor, PxRaw(2'343'750));
   EXPECT_EQ(p.intraday, Shares(20));
-  EXPECT_EQ(p.intradayCash, Usd(0));
+  // 06 IR-03：Intraday 买入从 intradayUnsettledCash 扣（可为负），收盘结算前 intradayCash 不变
+  EXPECT_EQ(p.intradayCash, Usd(5'200));
+  EXPECT_EQ(p.intradayUnsettledCash, Usd(-5'200));
 }
 
 TEST(Unit_PF_08, T04_SwingStrategyBuyUpdatesAnchorEntryAndUsesLayerCash) {

@@ -201,6 +201,16 @@
 
 ---
 
-## 8. 本次运行结果（2026-11-29，Linux 容器）
+## 8. 本次运行结果（2026-11-29，Linux 容器，服务器重启后在 wip/p0-impl 分支上重新构建与重跑）
 
-见交付报告；`build/trace/summary.md`、`build/linux-clang-coverage/coverage/{summary.txt,gate.txt}` 为原始输出。
+| 项 | 结果 |
+|---|---|
+| gcc 13.3（linux-gcc-debug） | 构建 rc=0，0 警告 |
+| clang 18.1（linux-clang-coverage） | 构建 rc=0，0 警告 |
+| ctest（两套预设相同） | unit 391/391 通过；int 16/16；fault 4/4；stress 0 个；sys 预设禁用；失败 0、SKIP 0 |
+| 覆盖率 | 见 §6；coverage_gate PASS |
+| `static_checks.py all` | 9 项全部 PASS（includes 的 TradingApp 部分与 calendar-copy 因无源码 / 未交付而跳过） |
+| `check_headers.sh` | 150 次编译 PASS |
+| `trace.py --phase P0`（unit + int + fault XML + 静态检查 + manual-results） | 缺口 0、未标需求的测试 0、失败 0、跳过 / 待执行 9；30 条 P0 需求中 25 条完成，5 条未完成（ARC-01、NFR-01、NFR-08、TST-01、TST-05：都在等 Windows / 人工 / Agent1 评审）；19 个 P0 EX 场景全部完成 |
+
+原始输出：`build/trace/summary.md`、`build/linux-clang-coverage/coverage/{summary.txt,gate.txt}`。

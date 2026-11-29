@@ -1,0 +1,73 @@
+{
+  "id": "TD-PF-05",
+  "version": 1,
+  "title": "某类为空（EX-PF-13）：B 类目标 30%、类内有两个标的但都没有持仓 → 全部买入",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": { "req": ["PF-10.AC1"], "ex": ["EX-PF-13"] },
+  "calculation": [
+    "NAV = 40,000(SPY 100×400) + 0(TSLA) + 0(NVDA) + 60,000(现金) = 100,000；券商 100,000",
+    "成员目标：SPY 40,000；TSLA 30,000×40% = 12,000；NVDA 30,000×60% = 18,000；CASH 30,000",
+    "SPY d = 0；TSLA d = 12,000/300 − 0 = 40 → 买 40 = 12,000；NVDA d = 18,000/150 − 0 = 120 → 买 120 = 18,000",
+    "可用 = 60,000 − 500 = 59,500 ≥ 30,000 → 无缺口",
+    "计划后：A 40,000、B 30,000、C 60,000 − 30,000 = 30,000；偏离全 0；原因全空",
+    "说明：没有持仓的成员也列在 positions 中（股数 0），以便提供当前价"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "60000",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 40, "B": 30, "C": 30 },
+      "weights": {
+        "A": [ { "member": 900000501, "percent": 100 } ],
+        "B": [ { "member": 900000502, "percent": 40 }, { "member": 900000503, "percent": 60 } ],
+        "C": [ { "member": "CASH", "percent": 100 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900000501, "symbol": "SPY*", "class": "A", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "400", "swing_entry": null, "broker_avg_cost": "400" },
+      { "con_id": 900000502, "symbol": "TSLA*", "class": "B", "core": "0", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": null, "swing_entry": null, "broker_avg_cost": null },
+      { "con_id": 900000503, "symbol": "NVDA*", "class": "B", "core": "0", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": null, "swing_entry": null, "broker_avg_cost": null }
+    ],
+    "quotes": {
+      "900000501": { "last": "400", "bid": null, "ask": null, "last_close": "400", "last_valid": "400", "status": "realtime", "stale": false },
+      "900000502": { "last": "300", "bid": null, "ask": null, "last_close": "300", "last_valid": "300", "status": "realtime", "stale": false },
+      "900000503": { "last": "150", "bid": null, "ask": null, "last_close": "150", "last_valid": "150", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "plan": {
+      "is_empty": false,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "0",
+      "items": [
+        { "sequence": 1, "con_id": 900000502, "class": "B", "side": "BUY", "shares": 40, "reference_price": "300", "estimated_amount": "12000", "estimated_fee": "0" },
+        { "sequence": 2, "con_id": 900000503, "class": "B", "side": "BUY", "shares": 120, "reference_price": "150", "estimated_amount": "18000", "estimated_fee": "0" }
+      ],
+      "classes": {
+        "A": { "target_value": "40000", "current_value": "40000", "projected_value": "40000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "B": { "target_value": "30000", "current_value": "0", "projected_value": "30000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "C": { "target_value": "30000", "current_value": "60000", "projected_value": "30000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false }
+      },
+      "members": [
+        { "member": 900000501, "class": "A", "member_target": "40000", "non_core_value": "0", "core_target_raw": "40000", "core_target_final": "40000", "current_core": "100", "planned_shares": 0, "reasons": [] },
+        { "member": 900000502, "class": "B", "member_target": "12000", "non_core_value": "0", "core_target_raw": "12000", "core_target_final": "12000", "current_core": "0", "planned_shares": 40, "reasons": [] },
+        { "member": 900000503, "class": "B", "member_target": "18000", "non_core_value": "0", "core_target_raw": "18000", "core_target_final": "18000", "current_core": "0", "planned_shares": 120, "reasons": [] },
+        { "member": "CASH", "class": "C", "member_target": "30000", "planned_shares": 0, "reasons": [] }
+      ]
+    }
+  }
+}

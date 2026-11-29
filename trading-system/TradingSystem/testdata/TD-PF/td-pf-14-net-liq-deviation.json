@@ -1,0 +1,46 @@
+{
+  "id": "TD-PF-14",
+  "version": 1,
+  "title": "净值偏差 0.6%（PF-08⑤、PF-08.AC4、Q-10）：本地 100,600、券商 100,000 → 不生成计划，错误 NET_LIQ_DEVIATION",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": { "req": ["PF-08.AC4", "PF-10.AC1"], "ex": [] },
+  "calculation": [
+    "本地 NAV = 40,000(SPY 100×400) + 30,000(TSLA 100×300) + 30,600(现金) = 100,600；券商 NetLiquidation = 100,000",
+    "偏差 = |100,600 − 100,000| ÷ 100,000 = 0.6%；精确整数比较（Q-10）：600 × 10⁶ = 6.0×10⁸ > 容差 raw 5,000 × 100,000 = 5.0×10⁸ → 失败",
+    "期望：RebalancePlanner::Compute 返回 NET_LIQ_DEVIATION，不生成计划"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "30600",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 40, "B": 30, "C": 30 },
+      "weights": {
+        "A": [ { "member": 900001401, "percent": 100 } ],
+        "B": [ { "member": 900001402, "percent": 100 } ],
+        "C": [ { "member": "CASH", "percent": 100 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900001401, "symbol": "SPY*", "class": "A", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "400", "swing_entry": null, "broker_avg_cost": "400" },
+      { "con_id": 900001402, "symbol": "TSLA*", "class": "B", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "300", "swing_entry": null, "broker_avg_cost": "300" }
+    ],
+    "quotes": {
+      "900001401": { "last": "400", "bid": null, "ask": null, "last_close": "400", "last_valid": "400", "status": "realtime", "stale": false },
+      "900001402": { "last": "300", "bid": null, "ask": null, "last_close": "300", "last_valid": "300", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": { "error": "NET_LIQ_DEVIATION" }
+  }
+}

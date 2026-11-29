@@ -1,0 +1,74 @@
+{
+  "id": "TD-PF-06",
+  "version": 1,
+  "title": "Core 不够卖（PF-10④ 卖出上限）：TSLA Core 20.5 股（含小数）、Swing 120 股恰好等于成员目标 → Core 目标 0，ceil(20.5) = 21 > 整数股 20 → 卖 20，CORE_INSUFFICIENT",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": { "req": ["PF-10.AC1", "PF-10.AC3"], "ex": [] },
+  "calculation": [
+    "NAV = 40,000(SPY 100×400) + 2,050(TSLA Core 20.5×100) + 12,000(TSLA Swing 120×100) + 18,000(NVDA 120×150) + 27,950(现金) = 100,000；券商 100,000",
+    "类别市值：A 40,000；B 2,050 + 12,000 + 18,000 = 32,050；C 27,950",
+    "成员目标：SPY 40,000；TSLA 30,000×40% = 12,000；NVDA 18,000；CASH 30,000",
+    "TSLA：non_core = Swing 12,000；core_target_raw = 12,000 − 12,000 = 0（不为负，不算 LAYER_OVERWEIGHT）；d = 0/100 − 20.5 = −20.5 → ceil 21 > Core 整数股 20 → 卖 20 = 2,000，原因 CORE_INSUFFICIENT",
+    "NVDA d = 18,000/150 − 120 = 0；SPY d = 0",
+    "计划后：A 40,000；B = 0.5×100 + 12,000 + 18,000 = 30,050；C = 27,950 + 2,000 = 29,950；合计 100,000",
+    "偏离：A 0；B |0.300500 − 0.3| = 0.000500；C |0.299500 − 0.3| = 0.000500",
+    "原因：B [CORE_INSUFFICIENT]（成员并集，偏离 < 1 也照填）；A、C []（C 偏离 < 1，不触发兜底）"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "27950",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 40, "B": 30, "C": 30 },
+      "weights": {
+        "A": [ { "member": 900000601, "percent": 100 } ],
+        "B": [ { "member": 900000602, "percent": 40 }, { "member": 900000603, "percent": 60 } ],
+        "C": [ { "member": "CASH", "percent": 100 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900000601, "symbol": "SPY*", "class": "A", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "400", "swing_entry": null, "broker_avg_cost": "400" },
+      { "con_id": 900000602, "symbol": "TSLA*", "class": "B", "core": "20.5", "swing": "120", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "90", "swing_entry": "90", "broker_avg_cost": "90" },
+      { "con_id": 900000603, "symbol": "NVDA*", "class": "B", "core": "120", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "150", "swing_entry": null, "broker_avg_cost": "150" }
+    ],
+    "quotes": {
+      "900000601": { "last": "400", "bid": null, "ask": null, "last_close": "400", "last_valid": "400", "status": "realtime", "stale": false },
+      "900000602": { "last": "100", "bid": null, "ask": null, "last_close": "100", "last_valid": "100", "status": "realtime", "stale": false },
+      "900000603": { "last": "150", "bid": null, "ask": null, "last_close": "150", "last_valid": "150", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "plan": {
+      "is_empty": false,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "0",
+      "items": [
+        { "sequence": 1, "con_id": 900000602, "class": "B", "side": "SELL", "shares": 20, "reference_price": "100", "estimated_amount": "2000", "estimated_fee": "0" }
+      ],
+      "classes": {
+        "A": { "target_value": "40000", "current_value": "40000", "projected_value": "40000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "B": { "target_value": "30000", "current_value": "32050", "projected_value": "30050", "projected_deviation_pp": "0.0005", "reasons": ["CORE_INSUFFICIENT"], "unreachable": false },
+        "C": { "target_value": "30000", "current_value": "27950", "projected_value": "29950", "projected_deviation_pp": "0.0005", "reasons": [], "unreachable": false }
+      },
+      "members": [
+        { "member": 900000601, "class": "A", "member_target": "40000", "non_core_value": "0", "core_target_raw": "40000", "core_target_final": "40000", "current_core": "100", "planned_shares": 0, "reasons": [] },
+        { "member": 900000602, "class": "B", "member_target": "12000", "non_core_value": "12000", "core_target_raw": "0", "core_target_final": "0", "current_core": "20.5", "planned_shares": -20, "reasons": ["CORE_INSUFFICIENT"] },
+        { "member": 900000603, "class": "B", "member_target": "18000", "non_core_value": "0", "core_target_raw": "18000", "core_target_final": "18000", "current_core": "120", "planned_shares": 0, "reasons": [] },
+        { "member": "CASH", "class": "C", "member_target": "30000", "planned_shares": 0, "reasons": [] }
+      ]
+    }
+  }
+}

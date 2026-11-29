@@ -1,0 +1,4 @@
+# TD-CFG-01 replay-no-account：Replay、账户号为空、端口 7496（06-p0-clarifications Q-21：Replay 跳过 CON-04 与 Live 确认，不连接券商）
+schema_version = 1
+mode = replay
+connection.port = 7496

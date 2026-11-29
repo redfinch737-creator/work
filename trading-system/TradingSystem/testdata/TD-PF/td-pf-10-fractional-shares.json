@@ -1,0 +1,72 @@
+{
+  "id": "TD-PF-10",
+  "version": 1,
+  "title": "含小数股 10.5432 股（EX-PF-15、§4.1）：小数部分在 Core、不参与卖出；卖出上限 = 整数股 10",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": { "req": ["PF-10.AC1"], "ex": ["EX-PF-15"] },
+  "calculation": [
+    "NAV = 40,000(SPY 100×400) + 1,054.32(TSLA 10.5432×100) + 58,945.68(现金) = 100,000；券商 100,000",
+    "Target 50/0/50：A 50,000；B 0（权重空，TSLA 成员目标 0，Q-03）；C 50,000 → CASH 50,000",
+    "SPY d = 50,000/400 − 100 = 25 → 买 25 = 10,000",
+    "TSLA：core_target 0 → d = −10.5432 → ceil 11 > 整数股 10 → 卖 10 = 1,000，原因 CORE_INSUFFICIENT；剩 0.5432 股留在 Core",
+    "可用 = 58,945.68 + 1,000 − 500 = 59,445.68 ≥ 10,000",
+    "计划后：A 50,000；B 0.5432×100 = 54.32；C = 58,945.68 + 1,000 − 10,000 = 49,945.68；合计 100,000",
+    "偏离：A 0；B RatioOf(54.32, 100,000) = 0.0005432 → 0.000543；C RatioOf(49,945.68, 100,000) = 0.4994568 → 0.499457 → |0.499457 − 0.5| = 0.000543",
+    "原因：B [CORE_INSUFFICIENT]；A、C []"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "58945.68",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 50, "B": 0, "C": 50 },
+      "weights": {
+        "A": [ { "member": 900001001, "percent": 100 } ],
+        "B": [],
+        "C": [ { "member": "CASH", "percent": 100 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900001001, "symbol": "SPY*", "class": "A", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "400", "swing_entry": null, "broker_avg_cost": "400" },
+      { "con_id": 900001002, "symbol": "TSLA*", "class": "B", "core": "10.5432", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "95", "swing_entry": null, "broker_avg_cost": "95" }
+    ],
+    "quotes": {
+      "900001001": { "last": "400", "bid": null, "ask": null, "last_close": "400", "last_valid": "400", "status": "realtime", "stale": false },
+      "900001002": { "last": "100", "bid": null, "ask": null, "last_close": "100", "last_valid": "100", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "plan": {
+      "is_empty": false,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "0",
+      "items": [
+        { "sequence": 1, "con_id": 900001002, "class": "B", "side": "SELL", "shares": 10, "reference_price": "100", "estimated_amount": "1000", "estimated_fee": "0" },
+        { "sequence": 2, "con_id": 900001001, "class": "A", "side": "BUY", "shares": 25, "reference_price": "400", "estimated_amount": "10000", "estimated_fee": "0" }
+      ],
+      "classes": {
+        "A": { "target_value": "50000", "current_value": "40000", "projected_value": "50000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "B": { "target_value": "0", "current_value": "1054.32", "projected_value": "54.32", "projected_deviation_pp": "0.000543", "reasons": ["CORE_INSUFFICIENT"], "unreachable": false },
+        "C": { "target_value": "50000", "current_value": "58945.68", "projected_value": "49945.68", "projected_deviation_pp": "0.000543", "reasons": [], "unreachable": false }
+      },
+      "members": [
+        { "member": 900001001, "class": "A", "member_target": "50000", "non_core_value": "0", "core_target_raw": "50000", "core_target_final": "50000", "current_core": "100", "planned_shares": 25, "reasons": [] },
+        { "member": 900001002, "class": "B", "member_target": "0", "non_core_value": "0", "core_target_raw": "0", "core_target_final": "0", "current_core": "10.5432", "planned_shares": -10, "reasons": ["CORE_INSUFFICIENT"] },
+        { "member": "CASH", "class": "C", "member_target": "50000", "planned_shares": 0, "reasons": [] }
+      ]
+    }
+  }
+}

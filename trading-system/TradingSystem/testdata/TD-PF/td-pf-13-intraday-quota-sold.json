@@ -1,0 +1,74 @@
+{
+  "id": "TD-PF-13",
+  "version": 1,
+  "title": "日内额度与盘中卖出（EX-PF-02、PF-07）：TSLA 日内额度 50 股 @300 盘中全部卖出 → 日内部分仍按 50 × 当前价计入 B 类；卖出所得 15,000（未结算的日内现金差额）不计入任何类别",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": { "req": ["PF-07.AC1", "PF-10.AC1"], "ex": ["EX-PF-02"] },
+  "needs_interface_change": "IR-03：InstrumentPosition（或 PortfolioSnapshot）需要一个字段表示'盘中日内买卖产生、收盘前未结算的现金差额'（本文件 positions[].intraday_unsettled_cash）。当前接口无法区分它与自由现金，测试在 IR-03 落实前 GTEST_SKIP",
+  "calculation": [
+    "盘前：SPY 100 @400 = 40,000；TSLA Core 50 + Intraday 50（额度 50）@300 = 30,000；自由现金 30,000；NAV 100,000",
+    "盘中日内卖出 50 股 @300 = 15,000：Intraday 实际股数 0，额度仍 50；账户现金 30,000 + 15,000 = 45,000；该 15,000 为未结算日内现金差额（收盘后才结算进 Intraday 层现金）",
+    "NAV（实际持股，PF-08⑤）= 40,000 + TSLA(50 + 0)×300 = 15,000 + 现金 45,000 = 100,000；券商 100,000",
+    "类别（PF-07）：A 40,000；B = Core 15,000 + 日内额度 50×300 = 15,000 → 30,000；C = 自由现金 = 账户现金 45,000 − 层现金 0 − 未结算日内差额 15,000 = 30,000 → Actual 40/30/30 不变、不触发",
+    "反例：若把 15,000 计入 C 类，C = 45,000、合计 115,000 → Actual 34.8/26.1/39.1，会误触发",
+    "计划：TSLA 成员目标 30,000，non_core = 日内额度市值 15,000 → core_target 15,000 → d = 50 − 50 = 0；计划为空"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T17:00:00Z",
+    "market_open": true,
+    "account_cash": "45000",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 40, "B": 30, "C": 30 },
+      "weights": {
+        "A": [ { "member": 900001301, "percent": 100 } ],
+        "B": [ { "member": 900001302, "percent": 100 } ],
+        "C": [ { "member": "CASH", "percent": 100 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900001301, "symbol": "SPY*", "class": "A", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "400", "swing_entry": null, "broker_avg_cost": "400" },
+      { "con_id": 900001302, "symbol": "TSLA*", "class": "B", "core": "50", "swing": "0", "intraday": "0", "intraday_quota": "50", "swing_cash": "0", "intraday_cash": "0", "intraday_unsettled_cash": "15000", "stop_anchor": "290", "swing_entry": null, "broker_avg_cost": "290" }
+    ],
+    "quotes": {
+      "900001301": { "last": "400", "bid": null, "ask": null, "last_close": "400", "last_valid": "400", "status": "realtime", "stale": false },
+      "900001302": { "last": "300", "bid": null, "ask": null, "last_close": "300", "last_valid": "300", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "valuation": {
+      "class_value": { "A": "40000", "B": "30000", "C": "30000" },
+      "class_total": "100000",
+      "free_cash": "30000",
+      "actual": { "A": "0.4", "B": "0.3", "C": "0.3" }
+    },
+    "plan": {
+      "is_empty": true,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "0",
+      "items": [],
+      "classes": {
+        "A": { "target_value": "40000", "current_value": "40000", "projected_value": "40000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "B": { "target_value": "30000", "current_value": "30000", "projected_value": "30000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "C": { "target_value": "30000", "current_value": "30000", "projected_value": "30000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false }
+      },
+      "members": [
+        { "member": 900001301, "class": "A", "member_target": "40000", "non_core_value": "0", "core_target_raw": "40000", "core_target_final": "40000", "current_core": "100", "planned_shares": 0, "reasons": [] },
+        { "member": 900001302, "class": "B", "member_target": "30000", "non_core_value": "15000", "core_target_raw": "15000", "core_target_final": "15000", "current_core": "50", "planned_shares": 0, "reasons": [] },
+        { "member": "CASH", "class": "C", "member_target": "30000", "planned_shares": 0, "reasons": [] }
+      ]
+    }
+  }
+}

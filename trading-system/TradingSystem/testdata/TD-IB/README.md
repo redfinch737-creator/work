@@ -1,5 +1,6 @@
 # TD-IB-01..nn —— IBKR 回报序列（Fake 券商回放脚本，TST-08、§6.4）
 
+- 编号 / 版本：TD-IB v1（TD-IB-01、TD-IB-27 由 Agent3 编写；TD-IB-28 由 Agent4 于 2026-11-29 补充）
 - 来源：P0 **手工编写**；P3a 前用 Paper 录制替换（TST-08④），录制文件入库前账户号替换为 `DU0000000` 等占位值（TST-07）
 - 用途：OMS、CON、LOG、RSK-02/09；**P0 需要的**：CON-04.AC2（TD-IB-27）、ARC-08.AC2（TD-IB-28）、TST-08 回放框架自测（TD-IB-01）
 - 解析：`tests/fakes/TdIbScript.h`（`ParseTdIbScript`）；回放：`tests/fakes/FakeBroker.h`（`LoadScript` / `StartScript`）

@@ -1,0 +1,72 @@
+{
+  "id": "TD-PF-03",
+  "version": 1,
+  "title": "高价股 BRK.A（EX-PF-13）：价格 700,000，只能买 1 股，取整残差 → 偏离 5 个百分点，原因 INTEGER_SHARES（Q-27⑥ 兜底）",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": { "req": ["PF-10.AC1", "PF-10.AC3"], "ex": ["EX-PF-13"] },
+  "calculation": [
+    "NAV = 0(BRK.A) + 600,000(TSLA 2,000×300) + 1,400,000(现金) = 2,000,000；券商 2,000,000",
+    "最小交易额 = max(200, 2,000,000×0.2% = 4,000) = 4,000；现金缓冲 = max(500, 2,000,000×0.5% = 10,000) = 10,000",
+    "A 目标 800,000 → BRK.A d = 800,000/700,000 − 0 = 1.142857… → floor 1 → 买 1 = 700,000（≥ 4,000）；floor ≥ 1，不算 INTEGER_SHARES",
+    "B 目标 600,000 → TSLA d = 0",
+    "C 目标 600,000 → CASH 600,000（≥ 10,000）",
+    "可用 = 1,400,000 − 10,000 = 1,390,000 ≥ 700,000 → 无缺口",
+    "计划后：A 700,000；B 600,000；C 1,400,000 − 700,000 = 700,000；合计 2,000,000",
+    "偏离：A |0.350000 − 0.4| = 0.050000（5 个百分点 ≥ 1）；B 0；C |0.350000 − 0.3| = 0.050000",
+    "原因：A 成员并集为空且偏离 ≥ 1 → 取其他类成员原因并集（B、C 均空）→ 仍为空 → 填 INTEGER_SHARES（Q-27⑥）；C 同理 INTEGER_SHARES；B 偏离 0 → []"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "1400000",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "2000000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 40, "B": 30, "C": 30 },
+      "weights": {
+        "A": [ { "member": 900000301, "percent": 100 } ],
+        "B": [ { "member": 900000302, "percent": 100 } ],
+        "C": [ { "member": "CASH", "percent": 100 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900000301, "symbol": "BRK.A*", "class": "A", "core": "0", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": null, "swing_entry": null, "broker_avg_cost": null },
+      { "con_id": 900000302, "symbol": "TSLA*", "class": "B", "core": "2000", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "300", "swing_entry": null, "broker_avg_cost": "300" }
+    ],
+    "quotes": {
+      "900000301": { "last": "700000", "bid": null, "ask": null, "last_close": "700000", "last_valid": "700000", "status": "realtime", "stale": false },
+      "900000302": { "last": "300", "bid": null, "ask": null, "last_close": "300", "last_valid": "300", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "plan": {
+      "is_empty": false,
+      "net_liquidation": "2000000",
+      "min_trade_amount": "4000",
+      "cash_buffer": "10000",
+      "total_estimated_fee": "0",
+      "items": [
+        { "sequence": 1, "con_id": 900000301, "class": "A", "side": "BUY", "shares": 1, "reference_price": "700000", "estimated_amount": "700000", "estimated_fee": "0" }
+      ],
+      "classes": {
+        "A": { "target_value": "800000", "current_value": "0", "projected_value": "700000", "projected_deviation_pp": "0.05", "reasons": ["INTEGER_SHARES"], "unreachable": false },
+        "B": { "target_value": "600000", "current_value": "600000", "projected_value": "600000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "C": { "target_value": "600000", "current_value": "1400000", "projected_value": "700000", "projected_deviation_pp": "0.05", "reasons": ["INTEGER_SHARES"], "unreachable": false }
+      },
+      "members": [
+        { "member": 900000301, "class": "A", "member_target": "800000", "non_core_value": "0", "core_target_raw": "800000", "core_target_final": "800000", "current_core": "0", "planned_shares": 1, "reasons": [] },
+        { "member": 900000302, "class": "B", "member_target": "600000", "non_core_value": "0", "core_target_raw": "600000", "core_target_final": "600000", "current_core": "2000", "planned_shares": 0, "reasons": [] },
+        { "member": "CASH", "class": "C", "member_target": "600000", "planned_shares": 0, "reasons": [] }
+      ]
+    }
+  }
+}

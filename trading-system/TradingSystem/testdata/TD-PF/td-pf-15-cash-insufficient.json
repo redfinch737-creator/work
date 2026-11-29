@@ -1,0 +1,72 @@
+{
+  "id": "TD-PF-15",
+  "version": 1,
+  "title": "计划阶段现金不足（06-p0-clarifications Q-17 算例、Q-04 算例 3）：Target 50/50/0、C 只有 CASH → CASH 目标 0 提升到缓冲 500；买 SPY 1 股 495 有缺口 → CASH_INSUFFICIENT，买单不缩减",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": { "req": ["PF-10.AC1", "PF-10.AC3", "PF-05.AC3"], "ex": [] },
+  "calculation": [
+    "NAV = 49,500(SPY 100×495) + 50,000(NVDA 100×500) + 500(现金) = 100,000；券商 100,000",
+    "最小交易额 200；现金缓冲 500",
+    "A 目标 50,000 → SPY d = 50,000/495 − 100 = 1.010101… → floor 1 → 买 1 = 495（≥ 200）",
+    "B 目标 50,000 → NVDA d = 0",
+    "C 目标 0 → CASH 目标 0 < 缓冲 500 → 提升到 500；C 类无其他成员可扣 → C 超出目标 500（Q-04 算例 3）；note 非空",
+    "现金核对（Q-17）：可用 = 500 + 0 − 500 = 0；缺口 = 495 + 0 − 0 = 495 > 0 → 买单股数不变；SPY 原因 [CASH_INSUFFICIENT]",
+    "计划后（按全部照计划成交）：A 49,500 + 495 = 49,995；B 50,000；C = 500 − 495 = 5；合计 100,000",
+    "偏离：A |0.499950 − 0.5| = 0.000050；B 0；C |0.000050 − 0| = 0.000050",
+    "原因：A [CASH_INSUFFICIENT]（成员并集）；B []；C 成员并集为空且偏离 < 1 → []"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "500",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 50, "B": 50, "C": 0 },
+      "weights": {
+        "A": [ { "member": 900001501, "percent": 100 } ],
+        "B": [ { "member": 900001502, "percent": 100 } ],
+        "C": [ { "member": "CASH", "percent": 100 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900001501, "symbol": "SPY*", "class": "A", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "480", "swing_entry": null, "broker_avg_cost": "480" },
+      { "con_id": 900001502, "symbol": "NVDA*", "class": "B", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "450", "swing_entry": null, "broker_avg_cost": "450" }
+    ],
+    "quotes": {
+      "900001501": { "last": "495", "bid": null, "ask": null, "last_close": "495", "last_valid": "495", "status": "realtime", "stale": false },
+      "900001502": { "last": "500", "bid": null, "ask": null, "last_close": "500", "last_valid": "500", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "plan": {
+      "is_empty": false,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "0",
+      "items": [
+        { "sequence": 1, "con_id": 900001501, "class": "A", "side": "BUY", "shares": 1, "reference_price": "495", "estimated_amount": "495", "estimated_fee": "0" }
+      ],
+      "classes": {
+        "A": { "target_value": "50000", "current_value": "49500", "projected_value": "49995", "projected_deviation_pp": "0.00005", "reasons": ["CASH_INSUFFICIENT"], "unreachable": false },
+        "B": { "target_value": "50000", "current_value": "50000", "projected_value": "50000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "C": { "target_value": "0", "current_value": "500", "projected_value": "5", "projected_deviation_pp": "0.00005", "reasons": [], "unreachable": false }
+      },
+      "members": [
+        { "member": 900001501, "class": "A", "member_target": "50000", "non_core_value": "0", "core_target_raw": "50000", "core_target_final": "50000", "current_core": "100", "planned_shares": 1, "reasons": ["CASH_INSUFFICIENT"] },
+        { "member": 900001502, "class": "B", "member_target": "50000", "non_core_value": "0", "core_target_raw": "50000", "core_target_final": "50000", "current_core": "100", "planned_shares": 0, "reasons": [] },
+        { "member": "CASH", "class": "C", "member_target": "500", "planned_shares": 0, "reasons": [], "note_nonempty": true }
+      ]
+    }
+  }
+}

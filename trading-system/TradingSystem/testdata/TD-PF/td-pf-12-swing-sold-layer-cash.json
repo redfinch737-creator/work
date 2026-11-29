@@ -1,0 +1,72 @@
+{
+  "id": "TD-PF-12",
+  "version": 1,
+  "title": "波段卖出后（EX-PF-01、§4.1 层现金）：TSLA Core 40、Swing 60 股以 300 卖出 = 18,000 进 Swing 层现金 → B 类仍为 30,000，比例不变、计划为空",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": { "req": ["PF-07.AC1", "PF-10.AC1"], "ex": ["EX-PF-01"] },
+  "calculation": [
+    "卖出前：TSLA 100 股 @300（Core 40、Swing 60）= 30,000；SPY 100 @400 = 40,000；自由现金 30,000；NAV 100,000",
+    "卖出后：Swing 0 股、Swing 层现金 18,000；账户现金 = 自由现金 30,000 + Swing 层现金 18,000 = 48,000",
+    "NAV = 40,000 + TSLA Core 40×300 = 12,000 + 48,000 = 100,000；券商 100,000",
+    "类别（PF-07）：A 40,000；B = Core 12,000 + Swing 层现金 18,000 = 30,000；C = 自由现金 48,000 − 18,000 = 30,000 → Actual 40/30/30 不变",
+    "计划：TSLA 成员目标 30,000，non_core = Swing 层现金 18,000 → core_target 12,000 → d = 12,000/300 − 40 = 0；SPY d = 0 → 计划为空"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "48000",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 40, "B": 30, "C": 30 },
+      "weights": {
+        "A": [ { "member": 900001201, "percent": 100 } ],
+        "B": [ { "member": 900001202, "percent": 100 } ],
+        "C": [ { "member": "CASH", "percent": 100 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900001201, "symbol": "SPY*", "class": "A", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "400", "swing_entry": null, "broker_avg_cost": "400" },
+      { "con_id": 900001202, "symbol": "TSLA*", "class": "B", "core": "40", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "18000", "intraday_cash": "0", "stop_anchor": "280", "swing_entry": null, "broker_avg_cost": "280" }
+    ],
+    "quotes": {
+      "900001201": { "last": "400", "bid": null, "ask": null, "last_close": "400", "last_valid": "400", "status": "realtime", "stale": false },
+      "900001202": { "last": "300", "bid": null, "ask": null, "last_close": "300", "last_valid": "300", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "valuation": {
+      "class_value": { "A": "40000", "B": "30000", "C": "30000" },
+      "class_total": "100000",
+      "free_cash": "30000",
+      "actual": { "A": "0.4", "B": "0.3", "C": "0.3" }
+    },
+    "plan": {
+      "is_empty": true,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "0",
+      "items": [],
+      "classes": {
+        "A": { "target_value": "40000", "current_value": "40000", "projected_value": "40000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "B": { "target_value": "30000", "current_value": "30000", "projected_value": "30000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "C": { "target_value": "30000", "current_value": "30000", "projected_value": "30000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false }
+      },
+      "members": [
+        { "member": 900001201, "class": "A", "member_target": "40000", "non_core_value": "0", "core_target_raw": "40000", "core_target_final": "40000", "current_core": "100", "planned_shares": 0, "reasons": [] },
+        { "member": 900001202, "class": "B", "member_target": "30000", "non_core_value": "18000", "core_target_raw": "12000", "core_target_final": "12000", "current_core": "40", "planned_shares": 0, "reasons": [] },
+        { "member": "CASH", "class": "C", "member_target": "30000", "planned_shares": 0, "reasons": [] }
+      ]
+    }
+  }
+}

@@ -1,0 +1,5 @@
+# TD-CFG-01 live-account-du-prefix：Live 模式但账户号以 DU 开头 → CON-04① MODE_ACCOUNT_PREFIX_MISMATCH
+schema_version = 1
+mode = live
+connection.port = 7496
+connection.account_id = DU0000003

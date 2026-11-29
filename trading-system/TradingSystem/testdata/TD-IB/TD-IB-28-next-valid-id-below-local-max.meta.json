@@ -1,0 +1,14 @@
+{
+  "id": "TD-IB-28",
+  "title": "nextValidId 小于本地已用最大值（第 1 次连接 500 < 本地 1200）；断线重连后 nextValidId = 1300 大于本地",
+  "source": "manual",
+  "description": "P0 补充序列（§6.4 未列）。本地持久化的已用最大订单号 = 1200（IStorage 键 order_id.local_max）。第 1 次连接券商给 nextValidId = 500：新编号必须 = max(500, 1200 + 1) = 1201，再分配一次 = 1202。1 秒后断线（connectionClosed），断线后未收到新的 nextValidId 前分配返回 ORDER_ID_NOT_READY。第 2 次连接 nextValidId = 1300：新编号 = max(1300, 1202 + 1) = 1300。作者 Agent4，2026-11-29。",
+  "related": ["ARC-08③", "ARC-08.AC2", "EX-AD-03"],
+  "expected_final_state": {
+    "persistedLocalMaxBefore": 1200,
+    "allocatedAfterConnect1": [1201, 1202],
+    "allocateAfterDisconnect": "ORDER_ID_NOT_READY",
+    "allocatedAfterConnect2": [1300],
+    "localMaxAtEnd": 1300
+  }
+}

@@ -1,0 +1,5 @@
+# TD-CFG-01 unknown-key：拼错的键 rebalance.weight_deviaton_pp → CONFIG_UNKNOWN_KEY
+schema_version = 1
+mode = paper
+connection.account_id = DU0000001
+rebalance.weight_deviaton_pp = 6

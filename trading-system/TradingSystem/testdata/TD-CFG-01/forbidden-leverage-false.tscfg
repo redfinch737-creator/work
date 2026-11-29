@@ -1,0 +1,5 @@
+# TD-CFG-01 forbidden-leverage-false：值为 false 也拒绝（Q-23）→ CONFIG_FORBIDDEN_KEY
+schema_version = 1
+mode = paper
+connection.account_id = DU0000001
+leverage.enabled = false

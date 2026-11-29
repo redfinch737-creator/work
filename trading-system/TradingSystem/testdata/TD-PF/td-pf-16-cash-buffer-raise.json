@@ -1,0 +1,77 @@
+{
+  "id": "TD-PF-16",
+  "version": 1,
+  "title": "CASH 目标低于现金缓冲（PF-05.AC3、06-p0-clarifications Q-04 算例 2）：C 类 TLT 60 / GOVT 39 / CASH 1 → CASH 300 提升到 500，差额 200 从 TLT、GOVT 按权重扣",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": { "req": ["PF-05.AC3", "PF-10.AC1"], "ex": [] },
+  "calculation": [
+    "NAV = 40,000(SPY 100×400) + 30,000(TSLA 100×300) + 17,000(TLT 170×100) + 11,000(GOVT 220×50) + 2,000(现金) = 100,000；券商 100,000",
+    "C 目标 30,000 → TLT 30,000×60% = 18,000、GOVT 30,000×39% = 11,700、CASH 30,000×1% = 300",
+    "CASH 300 < 缓冲 500 → R = 200 → CASH = 500；TLT 扣 200×60/99 = 121.212121… → 121.2121 → 17,878.7879；GOVT 扣 200×39/99 = 78.787878… → 78.7879 → 11,621.2121（Q-04 算例 2；各自一次四舍五入，残差不分配，Q-05）",
+    "TLT d = 17,878.7879/100 − 170 = 8.787879 → 买 8 = 800；GOVT d = 11,621.2121/50 − 220 = 12.424242 → 买 12 = 600；SPY、TSLA d = 0",
+    "可用 = 2,000 − 500 = 1,500 ≥ 1,400",
+    "计划后：A 40,000；B 30,000；TLT 17,800 + GOVT 11,600 + CASH(2,000 − 1,400) 600 = 30,000；偏离全 0",
+    "原因：TLT、GOVT floor ≥ 1，无原因；全部类别 []"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "2000",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 40, "B": 30, "C": 30 },
+      "weights": {
+        "A": [ { "member": 900001601, "percent": 100 } ],
+        "B": [ { "member": 900001602, "percent": 100 } ],
+        "C": [ { "member": 900001603, "percent": 60 }, { "member": 900001604, "percent": 39 }, { "member": "CASH", "percent": 1 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900001601, "symbol": "SPY*", "class": "A", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "400", "swing_entry": null, "broker_avg_cost": "400" },
+      { "con_id": 900001602, "symbol": "TSLA*", "class": "B", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "300", "swing_entry": null, "broker_avg_cost": "300" },
+      { "con_id": 900001603, "symbol": "TLT*", "class": "C", "core": "170", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "100", "swing_entry": null, "broker_avg_cost": "100" },
+      { "con_id": 900001604, "symbol": "GOVT*", "class": "C", "core": "220", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "50", "swing_entry": null, "broker_avg_cost": "50" }
+    ],
+    "quotes": {
+      "900001601": { "last": "400", "bid": null, "ask": null, "last_close": "400", "last_valid": "400", "status": "realtime", "stale": false },
+      "900001602": { "last": "300", "bid": null, "ask": null, "last_close": "300", "last_valid": "300", "status": "realtime", "stale": false },
+      "900001603": { "last": "100", "bid": null, "ask": null, "last_close": "100", "last_valid": "100", "status": "realtime", "stale": false },
+      "900001604": { "last": "50", "bid": null, "ask": null, "last_close": "50", "last_valid": "50", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "plan": {
+      "is_empty": false,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "0",
+      "items": [
+        { "sequence": 1, "con_id": 900001603, "class": "C", "side": "BUY", "shares": 8, "reference_price": "100", "estimated_amount": "800", "estimated_fee": "0" },
+        { "sequence": 2, "con_id": 900001604, "class": "C", "side": "BUY", "shares": 12, "reference_price": "50", "estimated_amount": "600", "estimated_fee": "0" }
+      ],
+      "classes": {
+        "A": { "target_value": "40000", "current_value": "40000", "projected_value": "40000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "B": { "target_value": "30000", "current_value": "30000", "projected_value": "30000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "C": { "target_value": "30000", "current_value": "30000", "projected_value": "30000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false }
+      },
+      "members": [
+        { "member": 900001601, "class": "A", "member_target": "40000", "non_core_value": "0", "core_target_raw": "40000", "core_target_final": "40000", "current_core": "100", "planned_shares": 0, "reasons": [] },
+        { "member": 900001602, "class": "B", "member_target": "30000", "non_core_value": "0", "core_target_raw": "30000", "core_target_final": "30000", "current_core": "100", "planned_shares": 0, "reasons": [] },
+        { "member": 900001603, "class": "C", "member_target": "17878.7879", "non_core_value": "0", "core_target_raw": "17878.7879", "core_target_final": "17878.7879", "current_core": "170", "planned_shares": 8, "reasons": [] },
+        { "member": 900001604, "class": "C", "member_target": "11621.2121", "non_core_value": "0", "core_target_raw": "11621.2121", "core_target_final": "11621.2121", "current_core": "220", "planned_shares": 12, "reasons": [] },
+        { "member": "CASH", "class": "C", "member_target": "500", "planned_shares": 0, "reasons": [], "note_nonempty": true }
+      ]
+    }
+  }
+}

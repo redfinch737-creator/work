@@ -1,0 +1,90 @@
+{
+  "id": "TD-PF-11",
+  "version": 1,
+  "title": "含止损冻结标的（RSK-12、§4.2 第 13 行、PF-10⑧ FROZEN_SYMBOL）：TSLA 冻结、现金占位 → 有效目标 40/18/42；冻结标的不出现在买入计划中",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": { "req": ["PF-10.AC1", "PF-10.AC3"], "ex": [] },
+  "calculation": [
+    "有效目标（Q-16 算例，现金占位）：A 0.400000；B = 0.30 × 0.60 = 0.180000；C = 0.30 + 0.30 × 0.40 = 0.420000",
+    "类内权重：B：TSLA 0（冻结，保留条目）、NVDA 1.000000；C：TLT 0.15 ÷ 0.42 = 0.357142857… → 0.357143，CASH 0.27 ÷ 0.42 = 0.642857142… → 0.642857（最大余数法，和 1.000000）",
+    "NAV = 40,000(SPY 100×400) + 0(TSLA) + 15,000(NVDA 100×150) + 14,000(TLT 140×100) + 31,000(现金) = 100,000；券商 100,000",
+    "类目标：A 40,000；B 100,000 × 0.18 = 18,000；C 100,000 × 0.42 = 42,000",
+    "成员目标：SPY 40,000；TSLA 18,000 × 0 = 0；NVDA 18,000；TLT 42,000 × 0.357143 = 15,000.006 → 15,000.0060；CASH 42,000 × 0.642857 = 26,999.994 → 26,999.9940",
+    "SPY d = 0；TSLA：冻结 → 不生成买单，d = 0 − 0 = 0，原因 FROZEN_SYMBOL；NVDA d = 18,000/150 − 100 = 20 → 买 20 = 3,000",
+    "TLT d = 15,000.006/100 − 140 = 10.00006 → floor 10 → 买 10 = 1,000",
+    "可用 = 31,000 − 500 = 30,500 ≥ 4,000",
+    "计划后：A 40,000；B 0 + 18,000 = 18,000；TLT 15,000；CASH 31,000 − 4,000 = 27,000；C 42,000；合计 100,000",
+    "偏离（相对有效目标）：A 0；B |0.18 − 0.18| = 0；C |0.42 − 0.42| = 0",
+    "原因：B [FROZEN_SYMBOL]（成员并集）；A、C []",
+    "input.effective_target 为手算值（Planner 的输入，避免依赖被测的 ComputeEffectiveTarget）；PF_10_RebalancePlannerTest 另有一条测试断言 ComputeEffectiveTarget 得到同一结果"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "31000",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 40, "B": 30, "C": 30 },
+      "weights": {
+        "A": [ { "member": 900001101, "percent": 100 } ],
+        "B": [ { "member": 900001102, "percent": 40 }, { "member": 900001103, "percent": 60 } ],
+        "C": [ { "member": 900001104, "percent": 50 }, { "member": "CASH", "percent": 50 } ]
+      }
+    },
+    "frozen": [900001102],
+    "frozen_allocation": "cash_placeholder",
+    "effective_target": {
+      "class_share": { "A": "0.4", "B": "0.18", "C": "0.42" },
+      "weights": {
+        "A": [ { "member": 900001101, "weight": "1" } ],
+        "B": [ { "member": 900001102, "weight": "0" }, { "member": 900001103, "weight": "1" } ],
+        "C": [ { "member": 900001104, "weight": "0.357143" }, { "member": "CASH", "weight": "0.642857" } ]
+      }
+    },
+    "positions": [
+      { "con_id": 900001101, "symbol": "SPY*", "class": "A", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "400", "swing_entry": null, "broker_avg_cost": "400" },
+      { "con_id": 900001102, "symbol": "TSLA*", "class": "B", "core": "0", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": null, "swing_entry": null, "broker_avg_cost": null },
+      { "con_id": 900001103, "symbol": "NVDA*", "class": "B", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "150", "swing_entry": null, "broker_avg_cost": "150" },
+      { "con_id": 900001104, "symbol": "TLT*", "class": "C", "core": "140", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "100", "swing_entry": null, "broker_avg_cost": "100" }
+    ],
+    "quotes": {
+      "900001101": { "last": "400", "bid": null, "ask": null, "last_close": "400", "last_valid": "400", "status": "realtime", "stale": false },
+      "900001102": { "last": "250", "bid": null, "ask": null, "last_close": "250", "last_valid": "250", "status": "realtime", "stale": false },
+      "900001103": { "last": "150", "bid": null, "ask": null, "last_close": "150", "last_valid": "150", "status": "realtime", "stale": false },
+      "900001104": { "last": "100", "bid": null, "ask": null, "last_close": "100", "last_valid": "100", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "plan": {
+      "is_empty": false,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "0",
+      "items": [
+        { "sequence": 1, "con_id": 900001103, "class": "B", "side": "BUY", "shares": 20, "reference_price": "150", "estimated_amount": "3000", "estimated_fee": "0" },
+        { "sequence": 2, "con_id": 900001104, "class": "C", "side": "BUY", "shares": 10, "reference_price": "100", "estimated_amount": "1000", "estimated_fee": "0" }
+      ],
+      "classes": {
+        "A": { "target_value": "40000", "current_value": "40000", "projected_value": "40000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "B": { "target_value": "18000", "current_value": "15000", "projected_value": "18000", "projected_deviation_pp": "0", "reasons": ["FROZEN_SYMBOL"], "unreachable": false },
+        "C": { "target_value": "42000", "current_value": "45000", "projected_value": "42000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false }
+      },
+      "members": [
+        { "member": 900001101, "class": "A", "member_target": "40000", "non_core_value": "0", "core_target_raw": "40000", "core_target_final": "40000", "current_core": "100", "planned_shares": 0, "reasons": [] },
+        { "member": 900001102, "class": "B", "member_target": "0", "non_core_value": "0", "core_target_raw": "0", "core_target_final": "0", "current_core": "0", "planned_shares": 0, "reasons": ["FROZEN_SYMBOL"] },
+        { "member": 900001103, "class": "B", "member_target": "18000", "non_core_value": "0", "core_target_raw": "18000", "core_target_final": "18000", "current_core": "100", "planned_shares": 20, "reasons": [] },
+        { "member": 900001104, "class": "C", "member_target": "15000.006", "non_core_value": "0", "core_target_raw": "15000.006", "core_target_final": "15000.006", "current_core": "140", "planned_shares": 10, "reasons": [] },
+        { "member": "CASH", "class": "C", "member_target": "26999.994", "planned_shares": 0, "reasons": [] }
+      ]
+    }
+  }
+}

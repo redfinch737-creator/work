@@ -1,0 +1,7 @@
+{"t_ms": 0, "after": "connect#1", "cb": "connectAck", "f": {}}
+{"t_ms": 0, "after": "connect#1", "cb": "nextValidId", "f": {"orderId": 500}}
+{"t_ms": 0, "after": "connect#1", "cb": "managedAccounts", "f": {"accounts": "DU0000001"}}
+{"t_ms": 1000, "after": "connect#1", "cb": "connectionClosed", "f": {}}
+{"t_ms": 0, "after": "connect#2", "cb": "connectAck", "f": {}}
+{"t_ms": 0, "after": "connect#2", "cb": "nextValidId", "f": {"orderId": 1300}}
+{"t_ms": 0, "after": "connect#2", "cb": "managedAccounts", "f": {"accounts": "DU0000001"}}

@@ -1,0 +1,76 @@
+{
+  "id": "TD-PF-07",
+  "version": 2,
+  "title": "Core 目标为负（EX-PF-06、PF-10.AC2）：TSLA Swing 9,000 + 日内额度 6,000 超过成员目标 12,000 → Core 目标 0、不下 TSLA 单；超出 3,000 由 NVDA 承担 → NVDA 目标 15,000。v1（Agent3 骨架）输入不变，本版补全 expected",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "supersedes": "td-pf-07-core-target-negative.json (v1 draft)",
+  "covers": { "req": ["PF-10.AC1", "PF-10.AC2", "PF-10.AC3"], "ex": ["EX-PF-06"] },
+  "calculation": [
+    "NAV（实际持股）= 0(ETF-A) + TSLA(30 + 20)×300 = 15,000 + NVDA 100×150 = 15,000 + 现金 70,000 = 100,000；券商 100,000",
+    "类别市值（PF-07）：A 0；B = TSLA(Swing 9,000 + 日内额度 20×300 = 6,000) + NVDA 15,000 = 30,000；C = 自由现金 70,000",
+    "成员目标：ETF-A 40,000；TSLA 30,000×40% = 12,000；NVDA 30,000×60% = 18,000；CASH 30,000",
+    "TSLA：non_core = 9,000 + 6,000 = 15,000 → core_target_raw = −3,000 → core_target_final = 0；超出 3,000 由同类剩余成员按权重扣减（只剩 NVDA，权重归一 = 1）→ NVDA core_target_final = 18,000 − 3,000 = 15,000（Q-05 算例）",
+    "TSLA d = 0/300 − 0 = 0 → 不下单，原因 LAYER_OVERWEIGHT；NVDA d = 15,000/150 − 100 = 0 → 不下单，无原因",
+    "B 类未出现'同类全部为 0 仍不够' → unreachable = false",
+    "ETF-A d = 40,000/400 − 0 = 100 → 买 100 = 40,000；可用 = 70,000 − 500 = 69,500 ≥ 40,000",
+    "计划后：A 40,000；B 30,000；C 70,000 − 40,000 = 30,000；偏离全 0",
+    "原因：B [LAYER_OVERWEIGHT]（成员并集，偏离 < 1 时也照填，Q-27 算例）；A、C []"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "70000",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 40, "B": 30, "C": 30 },
+      "weights": {
+        "A": [ { "member": 900000101, "percent": 100 } ],
+        "B": [ { "member": 900000102, "percent": 40 }, { "member": 900000103, "percent": 60 } ],
+        "C": [ { "member": "CASH", "percent": 100 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900000101, "symbol": "ETF-A*", "class": "A", "core": "0", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": null, "swing_entry": null, "broker_avg_cost": null },
+      { "con_id": 900000102, "symbol": "TSLA*", "class": "B", "core": "0", "swing": "30", "intraday": "20", "intraday_quota": "20", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "300", "swing_entry": "300", "broker_avg_cost": "300" },
+      { "con_id": 900000103, "symbol": "NVDA*", "class": "B", "core": "100", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "150", "swing_entry": null, "broker_avg_cost": "150" }
+    ],
+    "quotes": {
+      "900000101": { "last": "400", "bid": null, "ask": null, "last_close": "400", "last_valid": "400", "status": "realtime", "stale": false },
+      "900000102": { "last": "300", "bid": null, "ask": null, "last_close": "300", "last_valid": "300", "status": "realtime", "stale": false },
+      "900000103": { "last": "150", "bid": null, "ask": null, "last_close": "150", "last_valid": "150", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "0", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "plan": {
+      "is_empty": false,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "0",
+      "items": [
+        { "sequence": 1, "con_id": 900000101, "class": "A", "side": "BUY", "shares": 100, "reference_price": "400", "estimated_amount": "40000", "estimated_fee": "0" }
+      ],
+      "classes": {
+        "A": { "target_value": "40000", "current_value": "0", "projected_value": "40000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false },
+        "B": { "target_value": "30000", "current_value": "30000", "projected_value": "30000", "projected_deviation_pp": "0", "reasons": ["LAYER_OVERWEIGHT"], "unreachable": false },
+        "C": { "target_value": "30000", "current_value": "70000", "projected_value": "30000", "projected_deviation_pp": "0", "reasons": [], "unreachable": false }
+      },
+      "members": [
+        { "member": 900000101, "class": "A", "member_target": "40000", "non_core_value": "0", "core_target_raw": "40000", "core_target_final": "40000", "current_core": "0", "planned_shares": 100, "reasons": [] },
+        { "member": 900000102, "class": "B", "member_target": "12000", "non_core_value": "15000", "core_target_raw": "-3000", "core_target_final": "0", "current_core": "0", "planned_shares": 0, "reasons": ["LAYER_OVERWEIGHT"] },
+        { "member": 900000103, "class": "B", "member_target": "18000", "non_core_value": "0", "core_target_raw": "18000", "core_target_final": "15000", "current_core": "100", "planned_shares": 0, "reasons": [] },
+        { "member": "CASH", "class": "C", "member_target": "30000", "planned_shares": 0, "reasons": [] }
+      ]
+    }
+  }
+}

@@ -1,0 +1,3 @@
+# TD-CFG-01 minimal-paper：只写 schema_version 与 mode（Q-02 算例：其余取默认值 port 7497、client_id 7、auto_trading_paper true、intraday_layer_locked true）
+schema_version = 1
+mode = paper

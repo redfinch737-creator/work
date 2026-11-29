@@ -1,0 +1,5 @@
+# TD-CFG-01 gateway-paper-4002-ok：Paper + Gateway Paper 默认端口 4002 → CheckPreConnect 成功
+schema_version = 1
+mode = paper
+connection.port = 4002
+connection.account_id = DU0000006

@@ -1,0 +1,5 @@
+# TD-CFG-01 forbidden-leverage：含 leverage.enabled = true → CONFIG_FORBIDDEN_KEY（RSK-06.AC1）
+schema_version = 1
+mode = paper
+connection.account_id = DU0000001
+leverage.enabled = true

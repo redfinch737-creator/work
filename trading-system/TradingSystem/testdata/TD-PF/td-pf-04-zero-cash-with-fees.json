@@ -1,0 +1,79 @@
+{
+  "id": "TD-PF-04",
+  "version": 1,
+  "title": "现金为 0（EX-PF-13），买入资金来自同一计划的卖出；手续费非 0（FakeFeeEstimator 每单 1.00，Q-18 要求至少一个样本非 0）",
+  "source": "manual",
+  "reviewed_by": "Agent4",
+  "second_review": null,
+  "covers": { "req": ["PF-10.AC1"], "ex": ["EX-PF-13"] },
+  "calculation": [
+    "NAV = 36,000(SPY 90×400) + 33,000(TSLA 110×300) + 31,000(TLT 310×100) + 0(现金) = 100,000；券商 100,000",
+    "最小交易额 200；现金缓冲 500",
+    "成员目标：SPY 40,000；TSLA 30,000；TLT 30,000×50% = 15,000；CASH 15,000",
+    "SPY d = 100 − 90 = 10 → 买 10 = 4,000，手续费 1.0000",
+    "TSLA d = 100 − 110 = −10 → 卖 10 = 3,000，手续费 1.0000",
+    "TLT d = 150 − 310 = −160 → 卖 160 = 16,000，手续费 1.0000",
+    "顺序：先卖（B 的 TSLA、C 的 TLT，按 A→B→C），后买（SPY）",
+    "现金核对：可用 = 0 + (3,000 − 1) + (16,000 − 1) − 500 = 18,498；买入需求 = 4,000 + 1 = 4,001 → 无缺口",
+    "计划后：A 40,000；B 30,000；TLT 15,000；CASH = 0 + 19,000 − 4,000 − 3（全部手续费，Q-27③）= 14,997；C 29,997；合计 99,997",
+    "偏离：A RatioOf(40,000, 99,997) = 0.4000120… → 0.400012 → 0.000012；B 30,000/99,997 = 0.3000090… → 0.300009 → 0.000009；C 29,997/99,997 = 0.2999789… → 0.299979 → 0.000021",
+    "原因全部为空（偏离 < 1 个百分点，且无成员原因）"
+  ],
+  "input": {
+    "as_of_utc": "2026-03-09T15:00:00Z",
+    "market_open": true,
+    "account_cash": "0",
+    "pending_buy_reservation": "0",
+    "borrowed": "0",
+    "broker_net_liquidation": "100000",
+    "target": {
+      "version": 1,
+      "abc": { "A": 40, "B": 30, "C": 30 },
+      "weights": {
+        "A": [ { "member": 900000401, "percent": 100 } ],
+        "B": [ { "member": 900000402, "percent": 100 } ],
+        "C": [ { "member": 900000403, "percent": 50 }, { "member": "CASH", "percent": 50 } ]
+      }
+    },
+    "frozen": [],
+    "frozen_allocation": "cash_placeholder",
+    "positions": [
+      { "con_id": 900000401, "symbol": "SPY*", "class": "A", "core": "90", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "390", "swing_entry": null, "broker_avg_cost": "390" },
+      { "con_id": 900000402, "symbol": "TSLA*", "class": "B", "core": "110", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "280", "swing_entry": null, "broker_avg_cost": "280" },
+      { "con_id": 900000403, "symbol": "TLT*", "class": "C", "core": "310", "swing": "0", "intraday": "0", "intraday_quota": "0", "swing_cash": "0", "intraday_cash": "0", "stop_anchor": "98", "swing_entry": null, "broker_avg_cost": "98" }
+    ],
+    "quotes": {
+      "900000401": { "last": "400", "bid": null, "ask": null, "last_close": "400", "last_valid": "400", "status": "realtime", "stale": false },
+      "900000402": { "last": "300", "bid": null, "ask": null, "last_close": "300", "last_valid": "300", "status": "realtime", "stale": false },
+      "900000403": { "last": "100", "bid": null, "ask": null, "last_close": "100", "last_valid": "100", "status": "realtime", "stale": false }
+    },
+    "fees": { "per_order": "1", "per_share": "0" },
+    "config_overrides": {}
+  },
+  "expected": {
+    "result": "ok",
+    "plan": {
+      "is_empty": false,
+      "net_liquidation": "100000",
+      "min_trade_amount": "200",
+      "cash_buffer": "500",
+      "total_estimated_fee": "3",
+      "items": [
+        { "sequence": 1, "con_id": 900000402, "class": "B", "side": "SELL", "shares": 10, "reference_price": "300", "estimated_amount": "3000", "estimated_fee": "1" },
+        { "sequence": 2, "con_id": 900000403, "class": "C", "side": "SELL", "shares": 160, "reference_price": "100", "estimated_amount": "16000", "estimated_fee": "1" },
+        { "sequence": 3, "con_id": 900000401, "class": "A", "side": "BUY", "shares": 10, "reference_price": "400", "estimated_amount": "4000", "estimated_fee": "1" }
+      ],
+      "classes": {
+        "A": { "target_value": "40000", "current_value": "36000", "projected_value": "40000", "projected_deviation_pp": "0.000012", "reasons": [], "unreachable": false },
+        "B": { "target_value": "30000", "current_value": "33000", "projected_value": "30000", "projected_deviation_pp": "0.000009", "reasons": [], "unreachable": false },
+        "C": { "target_value": "30000", "current_value": "31000", "projected_value": "29997", "projected_deviation_pp": "0.000021", "reasons": [], "unreachable": false }
+      },
+      "members": [
+        { "member": 900000401, "class": "A", "member_target": "40000", "non_core_value": "0", "core_target_raw": "40000", "core_target_final": "40000", "current_core": "90", "planned_shares": 10, "reasons": [] },
+        { "member": 900000402, "class": "B", "member_target": "30000", "non_core_value": "0", "core_target_raw": "30000", "core_target_final": "30000", "current_core": "110", "planned_shares": -10, "reasons": [] },
+        { "member": 900000403, "class": "C", "member_target": "15000", "non_core_value": "0", "core_target_raw": "15000", "core_target_final": "15000", "current_core": "310", "planned_shares": -160, "reasons": [] },
+        { "member": "CASH", "class": "C", "member_target": "15000", "planned_shares": 0, "reasons": [] }
+      ]
+    }
+  }
+}

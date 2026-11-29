@@ -1,0 +1,6 @@
+# TD-CFG-01 acc03-forbidden-words v1（Agent4 2026-11-29）：ACC-03.AC1 禁止出现在配置 schema 键名中的关键字（不区分大小写）。
+# 测试源码不直接写这些词（scripts/static_checks.py keywords 扫描 tests/），改从本文件读取。
+password
+pwd
+passwd
+secret

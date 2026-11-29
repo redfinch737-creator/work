@@ -2,11 +2,11 @@
 
 | 目录 | 数据集 | 服务的需求 | 最晚需要 | 当前状态 |
 |---|---|---|---|---|
-| `TD-CAL-01/` | 2020–2027 美股交易日历预期表（逐日 UTC 开收盘） | ARC-03、PF-06③、PF-15a、DAT-05 | P0 | 格式 + 7 行示例（ARC-03.AC1 的 7 个日期），待 Agent4 补全并复核 |
-| `TD-BAR-01/` | 3 个虚构标的 × 5 个交易日 1 分钟 bar | DAT-02、STR-01/02/06/07、REV-02 | P0 | 格式 + 少量示例行，待 Agent4 编写 |
-| `TD-PF/` | 组合样本 + 手工算好的预期计划（JSON） | PF-03..12、PF-17..21、RSK-04/11/12 | P0 | 格式 + 1 个骨架样本（EX-PF-06），预期值待 Agent4 手算 + 第二人复核 |
-| `TD-CFG-01/` | 配置样本：正确 / 错配 / 篡改 / 旧版本 | CON-04、ACC-04/08、ARC-07、NFR-05 | P0 | 格式 + 3 个示例 |
-| `TD-IB/` | IBKR 回报序列（JSONL）+ 说明（meta.json） | OMS、CON、LOG、RSK-02/09、TST-08 | P0（手工）/ P3a 前（录制替换） | 格式 + 编号表 + 2 个示例 |
+| `TD-CAL-01/` | 2020–2027 美股交易日历预期表（逐日 UTC 开收盘） | ARC-03、PF-06③、PF-15a、DAT-05 | P0 | **v2 全量**（2,922 行）+ 测试输入（93 个例外日）；两源核对脚本；待第二人复核 |
+| `TD-BAR-01/` | 3 个虚构标的 × 5 个交易日 1 分钟 bar | DAT-02、STR-01/02/06/07、REV-02 | P0 | **v2 全量**（5,850 行）+ 5 分钟 / 日线期望合成 |
+| `TD-PF/` | 组合样本 + 手工算好的预期计划（JSON） | PF-03..12、PF-17..21、RSK-04/11/12 | P0 | **16 个样本**，Agent4 手算（reviewed_by = Agent4），**待第二人复核** |
+| `TD-CFG-01/` | 配置样本：正确 / 错配 / 篡改 / 旧版本 | CON-04、ACC-04/08、ARC-07、NFR-05 | P0 | 18 个配置样本 + ACC-03 关键字表（篡改样本 P1a） |
+| `TD-IB/` | IBKR 回报序列（JSONL）+ 说明（meta.json） | OMS、CON、LOG、RSK-02/09、TST-08 | P0（手工）/ P3a 前（录制替换） | P0 所需 TD-IB-01、27、28 已齐 |
 
 ## 规则（TST-07）
 
@@ -14,7 +14,8 @@
 - **只增加新版本、不原地修改**：修改内容时新建文件（如 `td-cal-01.v2.csv`），旧版本保留，测试引用具体版本。
 - 测试启动时按 `testdata/MANIFEST.sha256` 校验 SHA-256，不一致即失败（`tests/support/TestMain.cpp`）。
   清单格式：每行 `<64 位小写十六进制 SHA-256>␠␠<相对 testdata/ 的路径>`；`#` 开头为注释。
-  生成：`python3 scripts/make_manifest.py`（Agent4 填完数据后运行；P0 骨架阶段清单尚不存在，测试只打印提示）。
+  生成：`python3 scripts/make_manifest.py`（Agent4 2026-11-29 已生成；新增 / 修改数据后重跑）。
+  注意：清单存在后，启动校验依赖 `ts::Sha256Hex`；在 Sha256 实现前，全局校验失败会使 GoogleTest **跳过全部测试**（见 docs/p0-test-plan.md）。
 - **真实行情数据**（TD-BAR-02、TD-CA-01 的真实部分等）只存本地或私有仓库，不进入任何公开仓库（.gitignore 已排除 `testdata/**/real/`）。
 - Paper 录制的回报序列入库前把账户号替换为 `DU0000000` 之类的占位值（`scripts/static_checks.py accounts` 检查）。
 - 单元与集成测试只能读本目录内的文件（TST-02③），用 `ts::testing::ReadTestDataFile("<相对路径>")`。

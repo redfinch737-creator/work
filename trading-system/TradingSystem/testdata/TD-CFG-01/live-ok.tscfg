@@ -1,0 +1,5 @@
+# TD-CFG-01 live-ok：Live + U 账户 + TWS Live 默认端口 7496 → CheckPreConnect 成功；Live 确认后 4 位 = 0001
+schema_version = 1
+mode = live
+connection.port = 7496
+connection.account_id = U0000001

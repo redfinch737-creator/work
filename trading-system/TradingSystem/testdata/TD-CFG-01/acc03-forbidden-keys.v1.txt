@@ -1,0 +1,15 @@
+# TD-CFG-01 acc03-forbidden-keys v1（Agent4 2026-11-29）：ACC-03.AC1 / IsForbiddenSecretKey 的样本键。
+# 测试源码不直接写这些关键字（scripts/static_checks.py keywords 会扫描 tests/），改从本文件读取。
+# 格式：<expected>,<key>；expected = forbidden / allowed（包含 password / pwd / passwd / secret，不区分大小写 → forbidden）
+forbidden,connection.password
+forbidden,PASSWORD
+forbidden,ibkr.pwd
+forbidden,login.passwd
+forbidden,flex.token_secret
+forbidden,Secret
+forbidden,connection.Password_hint
+allowed,connection.account_id
+allowed,connection.port
+allowed,rebalance.weight_deviation_pp
+allowed,risk.stop_loss_pct
+allowed,passport

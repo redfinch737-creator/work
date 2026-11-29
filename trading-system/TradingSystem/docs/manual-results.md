@@ -16,5 +16,6 @@
 | NFR-01 | NFR-01.AC1 | Manual | M | Win10 22H2 与 Win11 各一次冒烟测试 | 待执行 | | 每阶段末执行（Agent5） |
 | NFR-01 | NFR-01.AC2 | Script | - | `scripts/deps-check.ps1`（依赖版本清单与锁定一致） | 待执行 | | Windows 脚本，本环境未执行 |
 | NFR-08 | NFR-08.AC2 | Manual | M | 性能报告（参考机信息 + 三个统计值） | 待执行 | | Agent5 |
-| TST-01 | TST-01.AC1 | Script | - | `scripts/coverage.sh` → build/linux-clang-coverage/coverage/gate.txt：domain / app 行覆盖 100%，分支 91.51% / 87.00%，TS_COV_EXCL 0 处 | 待评审 | 2026-11-29 | 报告已达标（Agent3，Linux）；验收点还要求"排除清单有 Agent1 评审记录"，评审后改为 PASS |
+| TST-01 | TST-01.AC1 | Script | - | Linux：`scripts/coverage.sh` → build/linux-clang-coverage/coverage/gate.txt：domain / app 行覆盖 100%，分支 91.63% / 87.00%，TS_COV_EXCL 0 处（Agent3 实现说明 §6；Agent5 验收报告 §4.1 复测一致）；排除清单 `coverage-exclusions.txt` 2 条文件级排除经评审（07-p0-fix-round-decisions.md §1.11） | PASS | 2026-11-29 | Linux 报告达标；排除清单评审：GlobalRateLimiter.cpp（OMS-05，P3a 实现时删除）、MarketDataLineAllocator.cpp（DAT-12，P1b 实现时删除）均**批准**。签名：Agent1，2026-11-29 |
+| TST-01 | TST-01.AC1 | Script | - | Windows：`scripts/coverage.ps1`（VS 2026 行覆盖 + clang-cl / llvm-cov 分支覆盖，RT-17） | 待执行 | | 本环境无 Windows；孟军按验收报告 §10.2 第 7 步执行，不可行时按 TST-01④ 降级并记变更（Agent5） |
 | TST-05 | TST-05.AC1 | Manual | M | 代码评审检查 | 待执行 | | Agent1 / Agent5 |
